@@ -1,25 +1,34 @@
 name: Screen reader (NVDA)
 
 # Real NVDA on Windows, driven by @guidepup/playwright: section D of
-# docs/testes-manuais/etapa-1.md. Slow and dependent on a desktop session,
-# so it is NOT a pull_request check: run it by hand (Actions > Run
-# workflow, any branch) or let the weekly schedule run it on main. The
-# fast, blocking layer is the virtual screen reader in `nx test web`.
+# docs/testes-manuais/etapa-1.md (ADR 0008). Slow and dependent on a
+# desktop session, so it never blocks a merge. Three ways to run it:
+# - add the "nvda" label to a PR (runs the PR branch's own workflow);
+# - Actions > Screen reader (NVDA) > Run workflow (any branch);
+# - the weekly schedule, on main.
+# The fast, blocking layer is the virtual screen reader in `nx test web`.
 on:
   workflow_dispatch:
   schedule:
     - cron: '0 6 * * 1' # Mondays 06:00 UTC
+  # pull_request (never pull_request_target): the PR's code runs without
+  # secrets and with the read-only token below.
+  pull_request:
+    types: [labeled]
 
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   nvda:
     name: NVDA + Chrome (Windows)
+    # On a PR, only the "nvda" label starts it; any other label is ignored.
+    if: github.event_name != 'pull_request' || github.event.label.name == 'nvda'
+    # Here and not at the workflow level: a run started by another label is
+    # skipped and must not cancel an NVDA run in progress.
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
     runs-on: windows-latest
     timeout-minutes: 40
     steps:

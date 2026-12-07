@@ -80,8 +80,10 @@ const eslintConfig = [
       '**/*.cjs',
       '**/*.mjs',
     ],
-    // Override or add rules here
-    rules: {},
+    rules: {
+      // Strict TypeScript: use unknown + validation (Zod) instead of any.
+      '@typescript-eslint/no-explicit-any': 'error',
+    },
   },
 ];
 

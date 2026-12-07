@@ -2,9 +2,15 @@
   "name": "@teleconsulta/source",
   "version": "0.0.0",
   "license": "MIT",
-  "scripts": {},
+  "scripts": {
+    "prepare": "husky",
+    "format:check": "nx format:check --all",
+    "format": "nx format:write --all"
+  },
   "private": true,
   "devDependencies": {
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@eslint/js": "^10.0.0",
     "@nx/devkit": "24.1.1",
     "@nx/esbuild": "24.1.1",
@@ -39,8 +45,10 @@
     "eslint-plugin-playwright": "2.12.2",
     "eslint-plugin-react": "7.37.5",
     "eslint-plugin-react-hooks": "7.1.1",
+    "husky": "9.1.7",
     "jiti": "2.4.2",
     "jsdom": "^27.1.0",
+    "lint-staged": "17.7.0",
     "nx": "24.1.1",
     "prettier": "3.10.2",
     "tailwindcss": "4.3.5",

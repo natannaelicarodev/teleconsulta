@@ -36,7 +36,7 @@ Antes de começar, o repositório precisa estar no GitHub com o CI rodando na `m
    ```
 3. No painel, crie um projeto vazio chamado `teleconsulta` (**New Project → Empty Project**).
 4. Dê ao GitHub App do Railway acesso ao repositório. O painel pede isso na primeira vez que um serviço usa o GitHub.
-5. Em `.railway/railway.ts`, troque `GITHUB_REPO` por `<seu-usuario>/<repo>`. Depois faça commit (`chore(repo): set railway github repo`).
+5. Confira que `GITHUB_REPO` em `.railway/railway.ts` é `natannaelicarodev/teleconsulta`.
 6. Na raiz do repositório, ligue a pasta ao projeto, veja o plano e aplique:
    ```bash
    railway link              # escolha o projeto teleconsulta

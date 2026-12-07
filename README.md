@@ -1,8 +1,6 @@
 # Teleconsulta
 
-<!-- TODO: troque <usuario>/<repo> depois de criar o repositório no GitHub. -->
-
-[![CI](https://github.com/<usuario>/<repo>/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/<usuario>/<repo>/actions/workflows/ci.yml)
+[![CI](https://github.com/natannaelicarodev/teleconsulta/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/natannaelicarodev/teleconsulta/actions/workflows/ci.yml)
 <!-- TODO: badges de deploy (Cloudflare Pages e Railway) quando os serviços estiverem no ar. -->
 
 Plataforma de teleconsulta entre médico e paciente, com videochamada 1:1 feita com **WebRTC nativo**, sem SDK de vídeo pronto. É um projeto de portfólio.

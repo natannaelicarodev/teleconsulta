@@ -5,14 +5,9 @@
  */
 import { defineRailway, github, project, service } from 'railway/iac';
 
-// TODO(deploy): replace with "<your-github-user>/<repo>" before the first plan.
-const GITHUB_REPO = 'TODO-github-user/teleconsulta';
+const GITHUB_REPO = 'natannaelicarodev/teleconsulta';
 
 export default defineRailway(() => {
-  if (GITHUB_REPO.startsWith('TODO')) {
-    throw new Error('Set GITHUB_REPO in .railway/railway.ts first.');
-  }
-
   const signaling = service('signaling', {
     source: github(GITHUB_REPO, {
       branch: 'main',

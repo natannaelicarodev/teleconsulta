@@ -16,7 +16,8 @@
     "moduleResolution": "bundler",
     "paths": {
       "@/*": ["./src/*"]
-    }
+    },
+    "lib": ["es2022", "dom"]
   },
   "include": [
     "vite.config.ts",

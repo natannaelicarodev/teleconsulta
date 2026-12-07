@@ -90,6 +90,7 @@ Guias: [Cloudflare Pages](docs/deploy/cloudflare-pages.md) · [Railway](docs/dep
 - [ADR 0004: Infraestrutura do Railway como código](docs/adr/0004-railway-iac.md)
 - [ADR 0005: Deploy do Pages com `npx wrangler`, sem a wrangler-action](docs/adr/0005-deploy-pages-via-npx-wrangler.md)
 - [ADR 0006: Mídia local por loop de reconciliação](docs/adr/0006-midia-local-por-reconciliacao.md)
+- [ADR 0007: Microfone mudo por `track.enabled`, sem `stop()`](docs/adr/0007-microfone-mudo-por-track-enabled.md)
 
 ## Roadmap
 

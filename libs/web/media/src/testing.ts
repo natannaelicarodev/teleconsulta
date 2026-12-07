@@ -4,6 +4,7 @@
 /** Minimal MediaStreamTrack: an EventTarget with kind, stop() and end(). */
 export class FakeTrack extends EventTarget {
   readyState: MediaStreamTrackState = 'live';
+  enabled = true;
   stopCalls = 0;
 
   constructor(readonly kind: 'audio' | 'video') {

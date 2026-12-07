@@ -16,6 +16,10 @@ export interface LocalMediaSnapshot {
   readonly running: boolean;
   /** What the user asked for (the camera may still be missing). */
   readonly cameraOn: boolean;
+  /**
+   * false = muted. The microphone track stays live with
+   * `enabled = false`; the audio device is not closed (ADR 0007).
+   */
   readonly micOn: boolean;
   /** All live tracks, or null when there are none. */
   readonly stream: MediaStream | null;
@@ -26,8 +30,10 @@ export interface LocalMediaSnapshot {
   readonly videoStream: MediaStream | null;
   /**
    * Only the microphone track. A new object exactly when the microphone
-   * track changes (on, off, other device, track ended): consumers such as
+   * track changes (acquired, other device, track ended): consumers such as
    * a level meter compare references to know they must reconnect.
+   * Muting does not change it; read `micOn` (a muted track carries
+   * silence, so show "Microfone mudo" instead of an empty meter).
    */
   readonly audioStream: MediaStream | null;
   /** null until listed, or when the browser cannot list devices. */
@@ -55,7 +61,13 @@ export interface LocalMedia {
   start(): void;
   /** Stops every track; a request that resolves later is stopped too. */
   stop(): void;
+  /** Off stops the camera track, so the camera light goes out. */
   setCameraOn(on: boolean): void;
+  /**
+   * Mute or unmute with `track.enabled`: no getUserMedia, no stop().
+   * Opening and closing an audio device can make the OS reset other USB
+   * devices, such as the webcam (ADR 0007).
+   */
   setMicOn(on: boolean): void;
   /** Clears the errors and tries again. */
   retry(): void;
@@ -78,8 +90,9 @@ const FIXED_BY_DEVICE_CHANGE = new Set<MediaError['kind']>([
 /**
  * Local camera and microphone as a reconciliation loop (ADR 0006).
  *
- * The user's actions only change the *desired* state (camera on/off,
- * mic on/off). One async worker compares it with the *actual* tracks and
+ * The user's actions only change the *desired* state (camera on/off).
+ * The microphone is always wanted; muting it only flips `enabled`.
+ * One async worker compares the desired state with the *actual* tracks and
  * takes one step at a time until they match. Because each step reads the
  * desired state when it starts, the last click wins, and there is never
  * more than one getUserMedia in flight.
@@ -96,6 +109,8 @@ export function createLocalMedia(
   const trackListeners = new Map<MediaStreamTrack, () => void>();
 
   let running = false;
+  /** Applied to every microphone track, including recovered ones. */
+  let muted = false;
   /** Bumped by start/stop; a step that finishes in an old one is discarded. */
   let generation = 0;
   let working = false;
@@ -145,7 +160,7 @@ export function createLocalMedia(
     return Object.freeze({
       running,
       cameraOn: wanted.video,
-      micOn: wanted.audio,
+      micOn: !muted,
       stream,
       videoStream: streamFor('video'),
       audioStream: streamFor('audio'),
@@ -181,6 +196,7 @@ export function createLocalMedia(
         trackListeners.delete(track);
       }
     }
+    applyMute();
     for (const track of live) {
       if (trackListeners.has(track)) continue;
       const handler = () => handleTrackEnded(track);
@@ -189,6 +205,15 @@ export function createLocalMedia(
         track.removeEventListener('ended', handler),
       );
     }
+  }
+
+  function applyMute(): void {
+    stream
+      ?.getTracks()
+      .filter((track) => track.kind === 'audio')
+      .forEach((track) => {
+        track.enabled = !muted;
+      });
   }
 
   /**
@@ -377,7 +402,12 @@ export function createLocalMedia(
     },
 
     setCameraOn: (on) => setWanted('video', on),
-    setMicOn: (on) => setWanted('audio', on),
+    setMicOn(on) {
+      if (muted === !on) return;
+      muted = !on;
+      applyMute();
+      emit();
+    },
 
     retry() {
       if (!running) return;

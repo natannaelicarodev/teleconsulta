@@ -13,7 +13,7 @@ test.describe('pre-call page with permission denied', () => {
     await expect(alert).toContainText(
       'Acesso à câmera e ao microfone bloqueado',
     );
-    await expect(page.getByLabel('Prévia da sua câmera')).toHaveCount(0);
+    await expect(page.getByLabel('Prévia da sua câmera')).toBeHidden();
 
     // The help is a native disclosure: keyboard opens it.
     const summary = page.getByText('Como liberar a câmera e o microfone');

@@ -396,6 +396,86 @@ describe('createLocalMedia', () => {
     });
   });
 
+  describe('microphone mute (ADR 0007)', () => {
+    it('muting keeps the same track with enabled = false, without getUserMedia', async () => {
+      const { fake, media, first } = await startLive();
+      const audio = tracksOf(first)[1];
+
+      media.setMicOn(false);
+      await flush();
+
+      expect(audio?.enabled).toBe(false);
+      expect(audio?.stopCalls).toBe(0);
+      expect(audio?.readyState).toBe('live');
+      expect(fake.calls).toHaveLength(1);
+      expect(media.getSnapshot().micOn).toBe(false);
+      expect(liveKinds(media.getSnapshot().stream)).toEqual(['audio', 'video']);
+    });
+
+    it('unmuting enables the same track again', async () => {
+      const { fake, media, first } = await startLive();
+      const audio = tracksOf(first)[1];
+
+      media.setMicOn(false);
+      media.setMicOn(true);
+      await flush();
+
+      expect(audio?.enabled).toBe(true);
+      expect(audio?.stopCalls).toBe(0);
+      expect(fake.calls).toHaveLength(1);
+      expect(media.getSnapshot().micOn).toBe(true);
+    });
+
+    it('rapid mute clicks never call getUserMedia', async () => {
+      const { fake, media, first } = await startLive();
+
+      for (let i = 0; i < 5; i += 1) {
+        media.setMicOn(false);
+        media.setMicOn(true);
+      }
+      media.setMicOn(false);
+      await flush();
+
+      expect(fake.calls).toHaveLength(1);
+      expect(tracksOf(first)[1]?.enabled).toBe(false);
+    });
+
+    it('a recovered microphone track stays muted', async () => {
+      const { fake, media, first } = await startLive();
+      media.setMicOn(false);
+
+      tracksOf(first)[1]?.end();
+      await flush();
+      const recovered = fake.pending()[0]?.grant();
+      await flush();
+
+      expect(recovered && tracksOf(recovered)[0]?.enabled).toBe(false);
+      expect(media.getSnapshot().micOn).toBe(false);
+    });
+
+    it('muted before the first request: the first track starts muted', async () => {
+      const { fake, media } = setup();
+      media.setMicOn(false);
+      media.start();
+      await flush();
+      const stream = fake.calls[0]?.grant();
+      await flush();
+
+      expect(stream && tracksOf(stream)[1]?.enabled).toBe(false);
+    });
+
+    it('turning the camera off keeps the mute state of the microphone', async () => {
+      const { media, first } = await startLive();
+      media.setMicOn(false);
+
+      media.setCameraOn(false);
+      await flush();
+
+      expect(tracksOf(first)[1]?.enabled).toBe(false);
+      expect(tracksOf(first)[1]?.stopCalls).toBe(0);
+    });
+  });
+
   describe('per-kind streams (for the preview and PR 6 level meter)', () => {
     it('audioStream keeps its reference while the microphone track is the same', async () => {
       const { fake, media } = await startLive();
@@ -413,15 +493,12 @@ describe('createLocalMedia', () => {
     });
 
     it('audioStream changes when the microphone track changes', async () => {
-      const { fake, media } = await startLive();
+      const { fake, media, first } = await startLive();
       const before = media.getSnapshot().audioStream;
 
-      media.setMicOn(false);
+      tracksOf(first)[1]?.end();
       await flush();
       expect(media.getSnapshot().audioStream).toBeNull();
-
-      media.setMicOn(true);
-      await flush();
       fake.pending()[0]?.grant();
       await flush();
 
@@ -431,14 +508,48 @@ describe('createLocalMedia', () => {
       expect(after && liveKinds(after)).toEqual(['audio']);
     });
 
-    it('videoStream keeps its reference when the microphone toggles', async () => {
+    it('audioStream keeps its reference when muting (read micOn)', async () => {
       const { media } = await startLive();
-      const videoStream = media.getSnapshot().videoStream;
+      const before = media.getSnapshot().audioStream;
 
       media.setMicOn(false);
+
+      expect(media.getSnapshot().micOn).toBe(false);
+      expect(media.getSnapshot().audioStream).toBe(before);
+    });
+
+    it('videoStream keeps its reference while only the audio changes', async () => {
+      const { fake, media, first } = await startLive();
+      const videoStream = media.getSnapshot().videoStream;
+      expect(videoStream).not.toBeNull();
+
+      media.setMicOn(false);
+      media.setMicOn(true);
+      expect(media.getSnapshot().videoStream).toBe(videoStream);
+
+      // A new microphone track (recovery) does not touch the video either.
+      tracksOf(first)[1]?.end();
+      await flush();
+      fake.pending()[0]?.grant();
+      await flush();
+      expect(liveKinds(media.getSnapshot().stream)).toEqual(['audio', 'video']);
+      expect(media.getSnapshot().videoStream).toBe(videoStream);
+    });
+
+    it('videoStream changes when the camera track changes', async () => {
+      const { fake, media, first } = await startLive();
+      const before = media.getSnapshot().videoStream;
+
+      tracksOf(first)[0]?.end();
+      await flush();
+      expect(media.getSnapshot().videoStream).toBeNull();
+      fake.pending()[0]?.grant();
       await flush();
 
-      expect(media.getSnapshot().videoStream).toBe(videoStream);
+      const after = media.getSnapshot().videoStream;
+      expect(after).not.toBeNull();
+      expect(after).not.toBe(before);
+      expect(after && liveKinds(after)).toEqual(['video']);
     });
   });
 });

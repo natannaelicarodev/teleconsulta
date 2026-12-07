@@ -20,7 +20,7 @@ test.describe('pre-call page without a camera', () => {
     await expect(
       page.getByRole('button', { name: 'Microfone', pressed: true }),
     ).toBeEnabled();
-    await expect(page.getByLabel('Prévia da sua câmera')).toHaveCount(0);
+    await expect(page.getByLabel('Prévia da sua câmera')).toBeHidden();
   });
 
   test('has no accessibility violations', async ({ page }) => {

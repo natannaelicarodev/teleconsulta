@@ -15,7 +15,7 @@ Na pré-chamada, câmera e microfone mudam por vários motivos: o usuário liga 
 
 `createLocalMedia` (em `libs/web/media`, sem React) separa dois estados:
 
-- **Desejado:** câmera ligada, microfone ligado e, a partir do PR 5b, o dispositivo escolhido. As ações do usuário só alteram esse estado.
+- **Desejado:** câmera ligada e, a partir do PR 5b, o dispositivo escolhido. As ações do usuário só alteram esse estado. O microfone é sempre desejado: mutar só muda `track.enabled`, sem passar pelo loop (ADR 0007).
 - **Real:** as tracks vivas, a lista de dispositivos e os erros de cada um.
 
 Um único processo assíncrono compara os dois e dá **um passo por vez** (listar, pedir os dois, ligar um, desligar um) até que fiquem iguais:

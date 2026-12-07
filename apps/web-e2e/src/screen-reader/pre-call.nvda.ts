@@ -56,11 +56,28 @@ test.describe('pre-call page with NVDA', () => {
     });
     expect(await nvda.lastSpokenPhrase()).toMatch(/Nível do microfone/);
 
-    // Two seconds of a moving meter: nothing new about it is spoken.
+    // Count the meter's value changes (state, not a fixed wait).
     await nvda.clearSpokenPhraseLog();
-    await page.waitForFunction(
-      () => new Promise((resolve) => setTimeout(() => resolve(true), 2000)),
-    );
+    await page.getByRole('meter').evaluate((meter) => {
+      const probe = { changes: 0 };
+      new MutationObserver(() => {
+        probe.changes += 1;
+      }).observe(meter, { attributeFilter: ['aria-valuenow'] });
+      Object.assign(window, { __meterProbe: probe });
+    });
+
+    // 8 changes of aria-valuenow (about 2 s at 4 Hz): none is spoken.
+    await expect
+      .poll(
+        () =>
+          page.evaluate(
+            () =>
+              (window as unknown as { __meterProbe: { changes: number } })
+                .__meterProbe.changes,
+          ),
+        { timeout: 20_000 },
+      )
+      .toBeGreaterThanOrEqual(8);
     expect(await spoken(nvda)).not.toMatch(/Nível do microfone|de 10/);
   });
 

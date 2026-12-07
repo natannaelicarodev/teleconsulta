@@ -220,3 +220,129 @@ export function createFakeMediaEnv(options: FakeMediaEnvOptions = {}) {
     deviceListenerCount: () => deviceListeners.size,
   };
 }
+
+/** AnalyserNode that returns whatever samples the test sets. */
+export class FakeAnalyser {
+  fftSize = 2048;
+  samples: number[] = [];
+  disconnected = false;
+
+  getFloatTimeDomainData(array: Float32Array<ArrayBuffer>): void {
+    array.fill(0);
+    array.set(this.samples.slice(0, array.length));
+  }
+
+  disconnect(): void {
+    this.disconnected = true;
+  }
+}
+
+/**
+ * AudioContext with a settable state. `resume()` only works when
+ * `gestureAllowed` is true, like a browser applying the autoplay rule.
+ */
+export class FakeAudioContext extends EventTarget {
+  state: AudioContextState;
+  readonly analyser = new FakeAnalyser();
+  sources: MediaStream[] = [];
+  sourceDisconnected = false;
+  closeCalls = 0;
+  resumeCalls = 0;
+  gestureAllowed = false;
+
+  constructor(state: AudioContextState = 'running') {
+    super();
+    this.state = state;
+  }
+
+  createMediaStreamSource(stream: MediaStream) {
+    this.sources.push(stream);
+    return {
+      connect: () => undefined,
+      disconnect: () => {
+        this.sourceDisconnected = true;
+      },
+    };
+  }
+
+  createAnalyser(): FakeAnalyser {
+    return this.analyser;
+  }
+
+  resume(): Promise<void> {
+    this.resumeCalls += 1;
+    if (this.gestureAllowed && this.state === 'suspended') {
+      this.setState('running');
+    }
+    return Promise.resolve();
+  }
+
+  close(): Promise<void> {
+    this.closeCalls += 1;
+    this.setState('closed');
+    return Promise.resolve();
+  }
+
+  /** Changes state and fires statechange, as the browser does. */
+  setState(state: AudioContextState): void {
+    this.state = state;
+    this.dispatchEvent(new Event('statechange'));
+  }
+}
+
+/** requestAnimationFrame by hand: `frame()` runs the pending callbacks. */
+export function createFakeScheduler() {
+  let time = 0;
+  let nextHandle = 1;
+  const callbacks = new Map<number, () => void>();
+  return {
+    request(callback: () => void): number {
+      const handle = nextHandle;
+      nextHandle += 1;
+      callbacks.set(handle, callback);
+      return handle;
+    },
+    cancel(handle: number): void {
+      callbacks.delete(handle);
+    },
+    now: () => time,
+    /** Advances the clock and runs one animation frame. */
+    frame(ms = 16): void {
+      time += ms;
+      const due = [...callbacks.values()];
+      callbacks.clear();
+      due.forEach((callback) => callback());
+    },
+    get pendingFrames() {
+      return callbacks.size;
+    },
+  };
+}
+
+/** HTMLAudioElement stand-in; `playError` makes play() reject. */
+export class FakeAudioElement {
+  srcObject: MediaProvider | null = null;
+  paused = true;
+  sinkId = '';
+  playError: string | null = null;
+  /** Output ids setSinkId rejects with NotFoundError. */
+  missingSinks = new Set<string>();
+
+  play(): Promise<void> {
+    if (this.playError) return Promise.reject(mediaError(this.playError));
+    this.paused = false;
+    return Promise.resolve();
+  }
+
+  pause(): void {
+    this.paused = true;
+  }
+
+  setSinkId(sinkId: string): Promise<void> {
+    if (this.missingSinks.has(sinkId)) {
+      return Promise.reject(mediaError('NotFoundError'));
+    }
+    this.sinkId = sinkId;
+    return Promise.resolve();
+  }
+}

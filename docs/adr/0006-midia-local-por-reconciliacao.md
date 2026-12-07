@@ -29,6 +29,14 @@ Um único processo assíncrono compara os dois e dá **um passo por vez** (lista
 
 O hook `useLocalMedia` é só uma ligação com o React.
 
+**Teste de microfone (PR 6):** o loopback toca a própria voz na página, e o cancelamento de eco (`echoCancellation`) a trata como eco e a corta. No teste manual com fone, a voz saiu cortada e abafada, pior do que na chamada, onde o que toca é a voz do outro. O teste precisa desligar só o cancelamento de eco e manter `noiseSuppression` e `autoGainControl`, que fazem parte do que o outro lado ouve.
+
+- `applyConstraints({ echoCancellation: false })` na track da chamada não funciona no Chromium: a promessa resolve, mas `getSettings()` continua `true`. Com `{ exact: false }`, rejeita com `OverconstrainedError`. Tratamos como não suportado.
+- Por isso, `createMicLoopback` abre uma **captura separada só para o teste**: o mesmo `deviceId` (`exact`), `echoCancellation: false`, e `noiseSuppression` e `autoGainControl` copiados da track da chamada. O Chromium desliga os dois junto com o cancelamento de eco se não forem pedidos explicitamente. A track da chamada não é alterada.
+- A captura do teste é aberta ao ligar o teste e parada em todos os caminhos de saída: desligar o teste, mutar, trocar de microfone (reabre com o novo), sair da tela, `play()` bloqueado e `stop()` com a captura ainda pendente.
+- Num navegador que só permite uma captura por dispositivo (iOS), a segunda captura derruba a primeira. Se a track do teste ou a da chamada terminar durante o teste, o teste para com aviso e não reinicia sozinho. Isso evita que as duas capturas fiquem se derrubando em laço.
+- **Custo:** abrir e fechar um segundo fluxo do mesmo microfone. Em alguns dispositivos USB isso pode reiniciar o dispositivo (caso C270 + Fifine, ADR 0007), o que exige teste manual.
+
 ## Consequências
 
 - Corrida, iOS, ausência de dispositivo e repetição de pedidos ficam num só lugar e são testados em Node, com um ambiente falso que conta as chamadas simultâneas.

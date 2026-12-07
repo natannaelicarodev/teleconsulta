@@ -40,6 +40,8 @@ describe('device preference storage', () => {
       videoInputLabel: 'Logi C270',
       audioInputId: 'mic-1',
       audioInputLabel: 'Fifine',
+      audioOutputId: 'out-1',
+      audioOutputLabel: 'Headset',
     };
 
     expect(saveDevicePreference(preference, storage)).toBe(true);
@@ -92,7 +94,11 @@ describe('resolveDeviceChoice', () => {
         { videoInputId: 'cam-2', audioInputId: 'mic-1' },
         available,
       ),
-    ).toEqual({ videoInputId: 'cam-2', audioInputId: 'mic-1' });
+    ).toEqual({
+      videoInputId: 'cam-2',
+      audioInputId: 'mic-1',
+      audioOutputId: null,
+    });
   });
 
   it('finds the device by label when the id changed', () => {
@@ -101,7 +107,11 @@ describe('resolveDeviceChoice', () => {
         { videoInputId: 'old-id', videoInputLabel: 'Logi C270' },
         available,
       ),
-    ).toEqual({ videoInputId: 'cam-2', audioInputId: null });
+    ).toEqual({
+      videoInputId: 'cam-2',
+      audioInputId: null,
+      audioOutputId: null,
+    });
   });
 
   it('falls back to the default when the device is gone', () => {
@@ -110,6 +120,45 @@ describe('resolveDeviceChoice', () => {
         { videoInputId: 'gone', videoInputLabel: 'Gone cam' },
         available,
       ),
-    ).toEqual({ videoInputId: null, audioInputId: null });
+    ).toEqual({ videoInputId: null, audioInputId: null, audioOutputId: null });
+  });
+
+  describe('audio output', () => {
+    const withOutputs = {
+      ...available,
+      audioOutputs: [
+        device('audiooutput', 'default', 'Padrão'),
+        device('audiooutput', 'out-2', 'Headset'),
+      ],
+    };
+
+    it('finds the output by id, then by label', () => {
+      expect(
+        resolveDeviceChoice({ audioOutputId: 'out-2' }, withOutputs)
+          .audioOutputId,
+      ).toBe('out-2');
+      expect(
+        resolveDeviceChoice(
+          { audioOutputId: 'old', audioOutputLabel: 'Headset' },
+          withOutputs,
+        ).audioOutputId,
+      ).toBe('out-2');
+    });
+
+    it('a saved output that is gone falls back to the default (null)', () => {
+      expect(
+        resolveDeviceChoice(
+          { audioOutputId: 'gone', audioOutputLabel: 'Gone' },
+          withOutputs,
+        ).audioOutputId,
+      ).toBeNull();
+    });
+
+    it('no output list (browser without output selection) gives null', () => {
+      expect(
+        resolveDeviceChoice({ audioOutputId: 'out-2' }, available)
+          .audioOutputId,
+      ).toBeNull();
+    });
   });
 });

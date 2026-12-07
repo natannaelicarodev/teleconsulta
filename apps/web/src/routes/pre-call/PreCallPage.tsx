@@ -3,9 +3,11 @@ import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { CameraPreview } from '@/features/devices/components/CameraPreview';
 import { DeviceSelect } from '@/features/devices/components/DeviceSelect';
+import { MicCheckPanel } from '@/features/devices/components/MicCheckPanel';
 import { MediaErrorPanel } from '@/features/devices/components/MediaErrorPanel';
 import { MediaToggles } from '@/features/devices/components/MediaToggles';
 import { useLocalMedia } from '@/features/devices/hooks/useLocalMedia';
+import { useMicCheck } from '@/features/devices/hooks/useMicCheck';
 import { describeMissingDevices } from '@/features/devices/media-error-messages';
 
 /** A failed request for both devices sets the same error in both. */
@@ -31,6 +33,12 @@ function previewPlaceholder(
 export function PreCallPage() {
   const media = useLocalMedia();
   const notice = describeMissingDevices(media.missing);
+  const outputs = media.devices?.hasLabels ? media.devices.audioOutputs : null;
+  const micCheck = useMicCheck({
+    audioStream: media.audioStream,
+    micOn: media.micOn,
+    outputs,
+  });
 
   return (
     <section className="flex flex-col gap-6">
@@ -81,6 +89,13 @@ export function PreCallPage() {
                 />
               )}
             </div>
+          )}
+          {media.audioStream && (
+            <MicCheckPanel
+              check={micCheck}
+              muted={!media.micOn}
+              outputs={outputs}
+            />
           )}
           {/* Always rendered: a live region must exist before its text
               changes for screen readers to announce it. */}

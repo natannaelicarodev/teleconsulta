@@ -10,7 +10,13 @@ const eslintConfig = [
       // Helpers in src/ that assert with expect().
       'playwright/expect-expect': [
         'error',
-        { assertFunctionNames: ['expectPlaying', 'expectNoA11yViolations'] },
+        {
+          assertFunctionNames: [
+            'expectPlaying',
+            'expectNoA11yViolations',
+            'expectMeterMoving',
+          ],
+        },
       ],
     },
   },

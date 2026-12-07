@@ -119,6 +119,7 @@ Regras:
 ## Testes
 
 - Testes junto com o código, na mesma tarefa.
+- No CI, o E2E roda na imagem oficial do Playwright, fixada por digest em `apps/web-e2e/Dockerfile`. Ao atualizar `@playwright/test`, atualize a imagem (tag e digest) no mesmo PR; o job `Playwright image` falha se as versões forem diferentes.
 - E2E com dois contextos do Playwright (médico e paciente) e Chromium com:
   `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream`
 - Não use `waitForTimeout`; espere por estado visível na tela.
@@ -128,7 +129,7 @@ Regras:
 - A partir da Etapa 1: uma tarefa por branch (`feat/<descricao-curta>` ou `fix/<descricao-curta>`), PR para a `main` e merge só com o CI verde. Nada direto na `main`.
 - Conventional Commits com escopo opcional da lista do `commitlint.config.mjs`: `web`, `web-e2e`, `signaling`, `contracts`, `webrtc`, `media`, `call-machine`, `ci`, `deps`, `docs`, `repo`. Ex.: `feat(web): add screen sharing`.
 - O título do PR vira o commit do squash e é validado pelo commitlint no CI (check `Conventional Commits title`).
-- Actions do GitHub fixadas por SHA com comentário da versão; o Dependabot (só `github-actions`, mensal) atualiza.
+- Actions do GitHub fixadas por SHA com comentário da versão; o Dependabot (`github-actions` e a imagem do Playwright, mensal) atualiza.
 - Commits pequenos. Não faça commit nem push sem eu pedir. Não pule hooks (`--no-verify`).
 
 ## Dados e LGPD

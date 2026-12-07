@@ -44,10 +44,40 @@ jobs:
 
       - run: npx nx affected -t lint test build typecheck
 
+  # Reads the E2E image from apps/web-e2e/Dockerfile (bumped by
+  # Dependabot) and fails if its Playwright version differs from the one in
+  # package-lock.json. Runs on the runner's own Node; no npm ci needed.
+  playwright-image:
+    name: Playwright image
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      image: ${{ steps.check.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: |
+            .github
+            apps/web-e2e/Dockerfile
+            package.json
+            package-lock.json
+          sparse-checkout-cone-mode: false
+
+      - id: check
+        run: node .github/scripts/check-playwright-image.mjs
+
   e2e:
     name: E2E (Playwright)
+    needs: playwright-image
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Official image with Chromium and its OS libraries already installed,
+    # pinned by digest. Replaces "playwright install --with-deps", whose apt
+    # step sometimes took 3 to 9 minutes on the runner.
+    container:
+      image: ${{ needs.playwright-image.outputs.image }}
+      # Chromium uses shared memory; the default 64 MB can crash it.
+      options: --ipc=host
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -61,9 +91,6 @@ jobs:
       - run: npm ci
 
       - uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
-
-      # Only Chromium, plus the OS libraries it needs.
-      - run: npx playwright install --with-deps chromium
 
       - run: npx nx affected -t e2e
 

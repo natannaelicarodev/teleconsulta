@@ -5,15 +5,43 @@
   "scripts": {},
   "private": true,
   "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@nx/eslint": "24.1.1",
+    "@nx/eslint-plugin": "24.1.1",
     "@nx/js": "24.1.1",
+    "@nx/react": "24.1.1",
+    "@nx/vite": "24.1.1",
+    "@nx/vitest": "24.1.1",
+    "@nx/web": "24.1.1",
     "@swc-node/register": "1.12.1",
+    "@swc/cli": "~0.8.1",
     "@swc/core": "1.16.30",
     "@swc/helpers": "0.5.24",
+    "@tailwindcss/vite": "4.3.5",
+    "@testing-library/dom": "10.4.0",
+    "@testing-library/react": "16.3.0",
     "@types/node": "24.19.4",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "@vitest/coverage-v8": "5.1.2",
+    "@vitest/ui": "5.1.2",
+    "eslint": "^10.0.0",
+    "eslint-config-prettier": "^10.0.0",
+    "eslint-plugin-import-x": "^4.17.1",
+    "eslint-plugin-jsx-a11y": "6.10.2",
+    "eslint-plugin-react": "7.37.5",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "jiti": "2.4.2",
+    "jsdom": "^27.1.0",
     "nx": "24.1.1",
     "prettier": "3.10.2",
+    "tailwindcss": "4.3.5",
     "tslib": "2.9.1",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.58.0",
+    "vite": "^8.0.0",
+    "vitest": "5.1.2"
   },
   "workspaces": [
     "apps/*",
@@ -22,5 +50,17 @@
   "packageManager": "npm@11.9.0",
   "engines": {
     "node": ">=24"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "overrides": {
+    "eslint-plugin-jsx-a11y": {
+      "eslint": "$eslint"
+    },
+    "eslint-plugin-react": {
+      "eslint": "$eslint"
+    }
   }
 }

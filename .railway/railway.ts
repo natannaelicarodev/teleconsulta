@@ -31,6 +31,11 @@ export default defineRailway(() => {
     // Output path checked against the real esbuild output.
     start: 'node apps/signaling/dist/main.js',
     healthcheck: '/health',
+    deploy: {
+      // Railway Free plan is serverless: the service sleeps when idle.
+      // The front handles "acordando o servidor" with retries (Etapa 2).
+      sleepApplication: true,
+    },
     env: {
       // The Nx daemon is useless in one-shot container builds.
       NX_DAEMON: 'false',

@@ -1,0 +1,29 @@
+# Deploy do front (Cloudflare Pages)
+
+O front é publicado pelo GitHub Actions com `wrangler pages deploy` (Direct Upload). A integração Git do Pages não é usada porque ela publica mesmo quando o CI falha.
+
+Como funciona ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)):
+
+- O job `deploy-web` só roda depois que `main` (lint, test, build, typecheck, format) e `e2e` passam.
+- Push na `main` vai para `--branch=main`, que é a branch de produção: deploy de produção.
+- Um PR vai para `--branch=<branch-do-pr>`: deploy de preview, com URL própria.
+- Sem os segredos `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`, o job `deploy-gate` avisa e o `deploy-web` é pulado. O CI continua verde. Em PR vindo de fork, os segredos não ficam disponíveis, então o deploy também é pulado.
+- O projeto não tem `404.html`, então o Pages serve `index.html` para rotas desconhecidas (SPA). Não precisa de `_redirects`.
+
+## Passo a passo (uma vez)
+
+1. Crie a conta gratuita em dash.cloudflare.com. As páginas da documentação que li não dizem se o plano Free pede cartão. Se pedir, pare.
+2. Crie o projeto Direct Upload pela CLI, com produção na `main`:
+   ```bash
+   npx wrangler@4.171.1 login
+   npx wrangler@4.171.1 pages project create teleconsulta --production-branch=main
+   ```
+   Se o nome `teleconsulta` não estiver disponível, escolha outro e troque `CLOUDFLARE_PAGES_PROJECT` no `ci.yml`.
+3. Pegue o **Account ID**: rode `npx wrangler@4.171.1 whoami` ou veja na barra lateral de **Workers & Pages** no painel.
+4. Crie o **API token** com a permissão mínima: **My Profile → API Tokens → Create Token → Create Custom Token**.
+   - Permissions: `Account` · `Cloudflare Pages` · `Edit`. Nada além disso.
+   - Account Resources: `Include` · a sua conta.
+5. No GitHub: **Settings → Secrets and variables → Actions → New repository secret**:
+   - `CLOUDFLARE_API_TOKEN`: o token do passo 4.
+   - `CLOUDFLARE_ACCOUNT_ID`: o ID do passo 3.
+6. Rode o CI de novo (um push ou **Re-run all jobs**). O `deploy-web` publica em `https://teleconsulta.pages.dev`, e cada PR ganha `https://<branch>.teleconsulta.pages.dev`.

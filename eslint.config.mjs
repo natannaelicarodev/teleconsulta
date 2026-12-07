@@ -40,6 +40,10 @@ const eslintConfig = [
               sourceTag: 'scope:shared',
               onlyDependOnLibsWithTags: ['scope:shared'],
             },
+            {
+              sourceTag: 'scope:infra',
+              onlyDependOnLibsWithTags: ['scope:infra'],
+            },
             // type: layers. Apps talk to the state machine, never to webrtc.
             {
               sourceTag: 'type:app',

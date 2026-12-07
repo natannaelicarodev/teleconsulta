@@ -20,6 +20,9 @@
     },
     {
       "path": "./libs/web/call-machine"
+    },
+    {
+      "path": "./.railway"
     }
   ],
   "compilerOptions": {}

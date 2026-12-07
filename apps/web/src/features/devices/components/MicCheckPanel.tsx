@@ -13,9 +13,17 @@ interface MicCheckPanelProps {
 }
 
 function describeLoopbackError(error: LoopbackError): string {
-  return error.kind === 'playback-blocked'
-    ? 'O navegador bloqueou o som. Clique em "Testar microfone" de novo.'
-    : 'Não foi possível tocar o som do microfone. Tente de novo.';
+  switch (error.kind) {
+    case 'playback-blocked':
+      return 'O navegador bloqueou o som. Clique em "Testar microfone" de novo.';
+    case 'capture-failed':
+      return 'Não foi possível abrir o microfone para o teste. Tente de novo.';
+    case 'interrupted':
+      return 'O teste de microfone parou porque o microfone foi interrompido.';
+    case 'aborted':
+    case 'unknown':
+      return 'Não foi possível tocar o som do microfone. Tente de novo.';
+  }
 }
 
 /** The output in use: the chosen one, else the system default entry. */

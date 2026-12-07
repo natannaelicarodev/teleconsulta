@@ -7,9 +7,11 @@ import {
 import {
   FakeAudioContext,
   FakeTrack,
+  createFakeMediaEnv,
   createFakeScheduler,
   fakeStream,
   flush,
+  tracksOf,
 } from '@teleconsulta/media/testing';
 import { MicCheckPanel } from '@/features/devices/components/MicCheckPanel';
 import { useMicCheck, type UseMicCheckOptions } from './useMicCheck';
@@ -81,8 +83,11 @@ function setup(props: Partial<HarnessProps> = {}) {
   const context = props.context ?? new FakeAudioContext('running');
   const scheduler = createFakeScheduler();
   const gestureTarget = new EventTarget();
-  const stream = fakeStream(new FakeTrack('audio'));
+  const fake = createFakeMediaEnv({ microphones: 2 });
+  const mainTrack = new FakeTrack('audio', 'audioinput-0');
+  const stream = fakeStream(mainTrack);
   const base: HarnessProps = {
+    env: fake.env,
     audioStream: stream,
     micOn: true,
     outputs: OUTPUTS,
@@ -107,9 +112,21 @@ function setup(props: Partial<HarnessProps> = {}) {
     scheduler,
     gestureTarget,
     stream,
+    mainTrack,
+    fake,
     rerender,
     audio,
   };
+}
+
+/** Turns the test on and grants its capture; returns the test track. */
+async function startTest(fake: ReturnType<typeof createFakeMediaEnv>) {
+  await userEvent.click(toggle());
+  await settle();
+  const pending = fake.pending()[0];
+  const testStream = pending?.grant();
+  await settle();
+  return { testStream, testTrack: testStream && tracksOf(testStream)[0] };
 }
 
 const toggle = () => screen.getByRole('button', { name: 'Testar microfone' });
@@ -179,30 +196,36 @@ describe('useMicCheck + MicCheckPanel', () => {
   });
 
   describe('microphone test (loopback)', () => {
-    it('toggles playback of the microphone, with aria-pressed', async () => {
-      const { audio, stream } = setup();
+    it('plays a separate capture without echo cancellation, with aria-pressed', async () => {
+      const { audio, fake, mainTrack } = setup();
 
-      await userEvent.click(toggle());
+      const { testStream, testTrack } = await startTest(fake);
+
+      expect(fake.calls[0]?.constraints.audio).toMatchObject({
+        deviceId: { exact: 'audioinput-0' },
+        echoCancellation: false,
+      });
       expect(toggle().getAttribute('aria-pressed')).toBe('true');
       expect(play).toHaveBeenCalledOnce();
-      expect(audio().srcObject).toBe(stream);
+      expect(audio().srcObject).toBe(testStream);
       expect(screen.getByRole('status').textContent).toContain(
         'Teste de microfone ligado',
       );
 
       await userEvent.click(toggle());
       expect(toggle().getAttribute('aria-pressed')).toBe('false');
-      expect(pause).toHaveBeenCalledOnce();
       expect(audio().srcObject).toBeNull();
+      expect(testTrack?.stopCalls).toBe(1);
+      expect(mainTrack.stopCalls).toBe(0);
     });
 
     it('muting stops it, and the disabled button explains why', async () => {
-      const { rerender, audio } = setup();
-      await userEvent.click(toggle());
+      const { rerender, audio, fake } = setup();
+      const { testTrack } = await startTest(fake);
 
       rerender({ micOn: false });
 
-      expect(pause).toHaveBeenCalledOnce();
+      expect(testTrack?.stopCalls).toBe(1);
       expect(audio().srcObject).toBeNull();
       expect(toggle().getAttribute('aria-pressed')).toBe('false');
       expect((toggle() as HTMLButtonElement).disabled).toBe(true);
@@ -212,28 +235,72 @@ describe('useMicCheck + MicCheckPanel', () => {
       expect(hint?.textContent).toBe('Ative o microfone para testar');
 
       rerender({ micOn: true });
-      expect(play).toHaveBeenCalledOnce(); // no restart by surprise
+      await settle();
+      expect(fake.calls).toHaveLength(1); // no restart by surprise
     });
 
-    it('a new microphone restarts it with the new stream', async () => {
-      const { rerender, audio } = setup();
-      await userEvent.click(toggle());
-      const next = fakeStream(new FakeTrack('audio'));
+    it('a new microphone restarts it with a capture of the new one', async () => {
+      const { rerender, fake } = setup();
+      const { testTrack } = await startTest(fake);
+      const next = fakeStream(new FakeTrack('audio', 'audioinput-1'));
 
       rerender({ audioStream: next });
+      await settle();
 
-      expect(pause).toHaveBeenCalledOnce();
-      expect(play).toHaveBeenCalledTimes(2);
-      expect(audio().srcObject).toBe(next);
+      expect(testTrack?.stopCalls).toBe(1);
+      expect(fake.calls[1]?.constraints.audio).toMatchObject({
+        deviceId: { exact: 'audioinput-1' },
+      });
     });
 
-    it('stops on unmount', async () => {
-      const { unmount } = setup();
-      await userEvent.click(toggle());
+    it('stops the test capture on unmount', async () => {
+      const { unmount, fake } = setup();
+      const { testTrack } = await startTest(fake);
 
       unmount();
 
-      expect(pause).toHaveBeenCalledOnce();
+      expect(testTrack?.stopCalls).toBe(1);
+    });
+
+    it('unmount while the capture is pending: the late track is stopped', async () => {
+      const { unmount, fake } = setup();
+      await userEvent.click(toggle());
+      await settle();
+
+      unmount();
+      const late = fake.pending()[0]?.grant();
+      await settle();
+
+      expect(late && tracksOf(late)[0]?.stopCalls).toBe(1);
+    });
+
+    it("the call's track ending turns the test off, without restarting it", async () => {
+      const { fake, mainTrack } = setup();
+      const { testTrack } = await startTest(fake);
+
+      act(() => mainTrack.end());
+      await settle();
+
+      expect(testTrack?.stopCalls).toBe(1);
+      expect(toggle().getAttribute('aria-pressed')).toBe('false');
+      expect(screen.getByRole('status').textContent).toContain(
+        'O teste de microfone parou',
+      );
+      expect(fake.calls).toHaveLength(1);
+    });
+
+    it('a capture that fails turns the test off with a message', async () => {
+      const { fake } = setup();
+      await userEvent.click(toggle());
+      await settle();
+
+      fake.pending()[0]?.deny('NotReadableError');
+      await settle();
+
+      expect(toggle().getAttribute('aria-pressed')).toBe('false');
+      expect(screen.getByRole('status').textContent).toContain(
+        'Não foi possível abrir o microfone para o teste',
+      );
     });
 
     it('blocked playback turns the test off with a message', async () => {
@@ -242,11 +309,11 @@ describe('useMicCheck + MicCheckPanel', () => {
         error.name = 'NotAllowedError';
         return Promise.reject(error);
       });
-      setup();
+      const { fake } = setup();
 
-      await userEvent.click(toggle());
-      await settle();
+      const { testTrack } = await startTest(fake);
 
+      expect(testTrack?.stopCalls).toBe(1);
       expect(toggle().getAttribute('aria-pressed')).toBe('false');
       expect(screen.getByRole('status').textContent).toContain(
         'O navegador bloqueou o som',

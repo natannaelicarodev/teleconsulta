@@ -53,6 +53,23 @@ test.describe('microphone check', () => {
     await expect(
       page.getByRole('status').filter({ hasText: 'Teste de microfone ligado' }),
     ).toBeVisible();
+    // The test plays a separate capture without echo cancellation, which
+    // would cut the user's own voice; noise suppression and gain stay on.
+    const settings = await page
+      .getByTestId('mic-loopback')
+      .evaluate((el: HTMLAudioElement) => {
+        const track = (el.srcObject as MediaStream).getAudioTracks()[0];
+        (window as unknown as { testTrack?: MediaStreamTrack }).testTrack =
+          track;
+        const { echoCancellation, noiseSuppression, autoGainControl } =
+          track?.getSettings() ?? {};
+        return { echoCancellation, noiseSuppression, autoGainControl };
+      });
+    expect(settings).toEqual({
+      echoCancellation: false,
+      noiseSuppression: true,
+      autoGainControl: true,
+    });
 
     await testButton(page).click();
     await expect(testButton(page)).toHaveAttribute('aria-pressed', 'false');
@@ -60,6 +77,16 @@ test.describe('microphone check', () => {
       paused: true,
       track: undefined,
     });
+    // The test capture is released, not left open.
+    expect(
+      await page.evaluate(
+        () =>
+          (window as unknown as { testTrack?: MediaStreamTrack }).testTrack
+            ?.readyState,
+      ),
+    ).toBe('ended');
+    // The call's microphone keeps working: the meter still moves.
+    await expectMeterMoving(page);
   });
 
   test('muting stops the test and shows why it is disabled', async ({

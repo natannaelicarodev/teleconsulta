@@ -12,6 +12,7 @@ import {
   type AudioLevelMeterOptions,
   type LoopbackError,
   type MediaDeviceSummary,
+  type MediaEnvironment,
 } from '@teleconsulta/media';
 
 type PreferenceStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -31,6 +32,8 @@ export interface UseMicCheckOptions {
   >;
   /** Overrides feature detection (tests). */
   outputSupported?: boolean;
+  /** Fake media environment for the test capture (tests). */
+  env?: MediaEnvironment;
 }
 
 export interface MicCheck {
@@ -65,6 +68,7 @@ export function useMicCheck({
   storage,
   meterOptions,
   outputSupported: forcedSupport,
+  env,
 }: UseMicCheckOptions): MicCheck {
   const visualRef = useRef<HTMLDivElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -86,8 +90,9 @@ export function useMicCheck({
     if (!micOn) setTesting(false);
   }
 
-  // Meter options are read once per stream: they are test seams.
+  // Test seams, read once.
   const meterOptionsRef = useRef(meterOptions);
+  const envRef = useRef(env);
 
   useEffect(() => {
     if (!audioStream || !micOn) return;
@@ -111,12 +116,20 @@ export function useMicCheck({
   useEffect(() => {
     const element = audioRef.current;
     if (!testing || !micOn || !audioStream || !element) return;
-    const loopback = createMicLoopback(audioStream, element);
     let current = true;
-    void loopback.start().then((result) => {
-      if (!current || result.ok) return;
-      setError(result.error);
+    const fail = (failure: LoopbackError) => {
+      if (!current) return;
+      setError(failure);
       setTesting(false);
+    };
+    // A separate capture without echo cancellation (ADR 0006): the
+    // call's track stays as it is.
+    const loopback = createMicLoopback(audioStream, element, {
+      env: envRef.current,
+      onInterrupted: fail,
+    });
+    void loopback.start().then((result) => {
+      if (!result.ok && result.error.kind !== 'aborted') fail(result.error);
     });
     return () => {
       current = false;

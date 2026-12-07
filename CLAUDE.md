@@ -18,7 +18,7 @@ O plano completo está em `docs/plano-fase-1.md` (escopo, arquitetura, protocolo
 
 - **Eu (Natannael) decido a arquitetura.** Você propõe; eu aprovo.
 - Antes de qualquer mudança com mais de um arquivo, apresente um plano curto: arquivos afetados, abordagem e trade-offs. Espere minha aprovação.
-- Não adicione dependências novas sem perguntar e explicar por quê.
+- Não adicione dependências novas sem perguntar e explicar por quê. Versões exatas (`.npmrc` tem `save-exact=true`); confira a versão estável com `npm view <pacote> version`.
 - Quando usar um conceito de WebRTC (SDP, ICE, perfect negotiation, getStats), explique em 2 ou 3 frases o que o código faz. Preciso entender tudo para explicar numa entrevista.
 
 ## Stack
@@ -35,14 +35,17 @@ O plano completo está em `docs/plano-fase-1.md` (escopo, arquitetura, protocolo
 ## Comandos
 
 ```bash
-npx nx serve web                     # front em modo dev
-npx nx serve signaling               # servidor de sinalização
+npx nx serve web                     # front em modo dev (http://localhost:4200)
+npx nx serve signaling               # servidor de sinalização (http://localhost:3000/health)
 npx nx test <projeto>                # testes de unidade de um projeto
+npx nx typecheck <projeto>           # checagem de tipos (o build do Vite não checa)
 npx nx e2e web-e2e                   # testes E2E com Playwright
-npx nx affected -t lint test build   # o que o CI roda
+npx nx format:check --all            # formatação
+npx nx affected -t lint test build typecheck   # o que o CI roda (+ format:check, e2e, npm audit)
+npm run verify                       # verificação completa: format:check + lint test build typecheck e2e
 ```
 
-Antes de dizer que uma tarefa terminou, rode lint, test e build dos projetos afetados e mostre o resultado.
+Antes de dizer que uma tarefa terminou, rode `npm run verify` e mostre o resultado.
 
 ## Arquitetura
 
@@ -53,24 +56,39 @@ apps/web-e2e        → Playwright
 libs/shared/contracts   → schemas Zod + tipos dos eventos
 libs/web/webrtc         → RTCPeerConnection, perfect negotiation, getStats (sem React)
 libs/web/call-machine   → máquina de estados XState da chamada
+.railway/               → projeto Nx infra-railway: infraestrutura do Railway (IaC)
 docs/adr/               → registros de decisões técnicas
 ```
+
+Tags do Nx (garantidas por `@nx/enforce-module-boundaries` no `eslint.config.mjs` da raiz):
+
+- `scope:web` → `scope:web`, `scope:shared` · `scope:signaling` → `scope:shared` · `scope:shared` → `scope:shared` · `scope:infra` → nada do workspace
+- `type:app` → `type:state`, `type:contracts` · `type:state` → `type:webrtc`, `type:contracts` · `type:webrtc` → `type:contracts`
+- `type:webrtc`, `type:state` e `type:contracts` não importam React.
+- Projeto novo precisa de tags de scope e type; regra nova de fronteira se prova com um import proibido no lint.
 
 Regras:
 
 - `libs/web/webrtc` não importa React nem nada de `apps/`.
-- Componentes não chamam `RTCPeerConnection` diretamente; falam com a máquina de estados.
+- Componentes não chamam `RTCPeerConnection` diretamente; falam com a máquina de estados. O lint bloqueia `apps/web` de importar `@teleconsulta/webrtc` e de usar o global `RTCPeerConnection`. Tipos de WebRTC que a UI precisar são reexportados por `call-machine`.
 - Todo evento de Socket.IO tem schema em `libs/shared/contracts` e é validado com Zod nos dois lados.
 - O servidor nunca recebe mídia. Vídeo, áudio e chat (RTCDataChannel) vão direto entre os navegadores.
 - Credenciais TURN são geradas no servidor com validade curta, pela API do Cloudflare Realtime TURN (`GET /ice-servers`). Nunca colocar segredo no front.
 
 ## Infraestrutura (custo zero, sem cartão)
 
-- Front: Cloudflare Pages
-- Sinalização: Railway (plano Free). O servidor dorme quando fica ocioso: o front precisa mostrar "acordando o servidor" e tentar de novo sozinho.
+- Front: Cloudflare Pages, deploy por GitHub Actions (Direct Upload com wrangler, job `deploy-web`) só depois do CI passar: preview no PR, produção na `main`. Sem integração Git do Pages. Guia: `docs/deploy/cloudflare-pages.md`.
+- Sinalização: Railway (plano Free), definido em `.railway/railway.ts` (IaC, ADR 0004). Mudou o arquivo: `railway config plan` e `railway config apply` (manual). Sem `railway.json` (descontinuado). Build: `apps/signaling/dist/main.js` (esbuild empacota as libs). Guia: `docs/deploy/railway.md`.
+- O servidor dorme quando fica ocioso: o front precisa mostrar "acordando o servidor" e tentar de novo sozinho.
 - STUN/TURN: Cloudflare Realtime TURN (plano gratuito)
 - CI/CD: GitHub Actions em repositório público
 - Não sugira serviços pagos nem que peçam cartão de crédito.
+
+## Lint (ESLint 10)
+
+- `eslint-plugin-jsx-a11y` e `eslint-plugin-react` rodam no ESLint 10 por override com escopo mínimo no `package.json` (ADR 0003). Não use `--legacy-peer-deps`.
+- `settings.react.version` está fixo em `apps/web/eslint.config.mjs` (`'detect'` quebra no ESLint 10). Ao atualizar o React, atualize essa versão.
+- `web:lint-rules` (`apps/web/eslint-fixtures/`) falha se as regras de a11y, hooks ou `RTCPeerConnection` pararem de disparar. Não corrija o fixture.
 
 ## Estados da chamada
 
@@ -105,9 +123,9 @@ Regras:
 
 ## Git
 
-- Uma tarefa por branch: `feat/<descricao-curta>` ou `fix/<descricao-curta>`.
-- Conventional Commits: `feat(call): add screen sharing`.
-- Commits pequenos. Não faça commit nem push sem eu pedir.
+- A partir da Etapa 1: uma tarefa por branch (`feat/<descricao-curta>` ou `fix/<descricao-curta>`), PR para a `main` e merge só com o CI verde. Nada direto na `main`.
+- Conventional Commits com escopo opcional da lista do `commitlint.config.mjs`: `web`, `web-e2e`, `signaling`, `contracts`, `webrtc`, `call-machine`, `ci`, `deps`, `docs`, `repo`. Ex.: `feat(web): add screen sharing`.
+- Commits pequenos. Não faça commit nem push sem eu pedir. Não pule hooks (`--no-verify`).
 
 ## Dados e LGPD
 

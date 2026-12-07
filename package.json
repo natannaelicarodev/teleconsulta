@@ -5,7 +5,8 @@
   "scripts": {
     "prepare": "husky",
     "format:check": "nx format:check --all",
-    "format": "nx format:write --all"
+    "format": "nx format:write --all",
+    "verify": "nx format:check --all && nx run-many -t lint test build typecheck e2e"
   },
   "private": true,
   "devDependencies": {

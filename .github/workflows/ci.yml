@@ -34,6 +34,9 @@ jobs:
 
       - run: npm ci
 
+      # Fails on high/critical vulnerabilities in what ships to production.
+      - run: npm audit --omit=dev --audit-level=high
+
       # Sets NX_BASE/NX_HEAD: the commit range that "affected" compares.
       - uses: nrwl/nx-set-shas@v5
 

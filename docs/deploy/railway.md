@@ -8,19 +8,19 @@ O Railway **não lê** `.railway/` durante o deploy. O arquivo só tem efeito qu
 
 **No código** (`.railway/railway.ts`; `railway config plan` compara estes itens com o Railway):
 
-| Configuração                              | Valor                                                                                                                                  |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Repositório e branch                      | `natannaelicarodev/teleconsulta`, `main`                                                                                               |
-| Builder                                   | Railpack                                                                                                                               |
-| Comando de build                          | `npx nx build signaling`                                                                                                               |
-| Comando de start                          | `node apps/signaling/dist/main.js`                                                                                                     |
-| Healthcheck                               | `/health`                                                                                                                              |
-| Dormir quando ocioso (`sleepApplication`) | `true`: o plano Free é serverless. O front trata o "acordando o servidor" (Etapa 2).                                                   |
-| Variável `NX_DAEMON`                      | `false`                                                                                                                                |
-| Wait for CI (`source.checkSuites`)        | `true` (veja a observação abaixo)                                                                                                      |
-| Watch paths (`build.watchPatterns`)       | `apps/signaling/**`, `libs/shared/**`, `package.json`, `package-lock.json`, `nx.json`, `tsconfig.base.json` (veja a observação abaixo) |
+| Configuração                              | Valor                                                                                                                           |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Repositório e branch                      | `natannaelicarodev/teleconsulta`, `main`                                                                                        |
+| Builder                                   | Railpack                                                                                                                        |
+| Comando de build                          | `npx nx build signaling`                                                                                                        |
+| Comando de start                          | `node apps/signaling/dist/main.js`                                                                                              |
+| Healthcheck                               | `/health`                                                                                                                       |
+| Dormir quando ocioso (`sleepApplication`) | `true`: o plano Free é serverless. O front trata o "acordando o servidor" (Etapa 2).                                            |
+| Variável `NX_DAEMON`                      | `false`                                                                                                                         |
+| Wait for CI (`source.checkSuites`)        | `true`                                                                                                                          |
+| Watch paths (`build.watchPatterns`)       | `apps/signaling/**`, `libs/shared/**`, `package.json`, `package-lock.json`, `nx.json`, `tsconfig.base.json`, `.nvmrc`, `.npmrc` |
 
-**Só no painel** (o SDK não tem campo para estes itens):
+**Só no painel** (o IaC não gerencia estes itens):
 
 | Configuração                           | Onde                                    |
 | -------------------------------------- | --------------------------------------- |
@@ -29,7 +29,7 @@ O Railway **não lê** `.railway/` durante o deploy. O arquivo só tem efeito qu
 | Permissão do GitHub App no repositório | painel do Railway e GitHub              |
 | `PORT`                                 | injetada pelo Railway; não configure    |
 
-Observação sobre Wait for CI e watch paths: o SDK `railway` 3.20.3 coloca os dois no que gera para a CLI (`source.checkSuites` e `build.watchPatterns`). A referência do IaC não diz se o motor da CLI os aplica. Se o `railway config plan` não mostra diferença para eles, o painel está igual ao código. Mesmo assim, confira no painel depois de um `apply` (passo 7). Se o motor passar a ignorá-los, configure os dois no painel e remova-os do `railway.ts`, para o código não prometer o que não aplica.
+Watch paths e Wait for CI são gerenciados pelo IaC. Testado na prática: o painel mostrou os `watchPatterns` do arquivo, e com o Wait for CI desligado no painel o `railway config plan` acusou `source.checkSuites (null → true)`. `.nvmrc` e `.npmrc` entram nos watch paths porque o Railpack lê a versão do Node do `.nvmrc` e o `npm ci` lê o `.npmrc`.
 
 ## Passo a passo (uma vez)
 
@@ -51,11 +51,10 @@ Antes de começar, o repositório precisa estar no GitHub com o CI rodando na `m
    railway config plan
    railway config apply
    ```
-   O `plan` deve mostrar **um serviço novo**, `signaling`, com a origem GitHub (branch `main`), build, start, healthcheck `/health` e a variável `NX_DAEMON`. Se ele mostrar algo para remover ou outro serviço, não aplique: confira se o `link` foi para o projeto certo.
+   O `plan` deve mostrar **um serviço novo**, `signaling`, com a origem GitHub (branch `main`), Wait for CI, build, watch paths, start, healthcheck `/health`, `sleepApplication` e a variável `NX_DAEMON`. Se ele mostrar algo para remover ou outro serviço, não aplique: confira se o `link` foi para o projeto certo.
 7. No painel, abra o serviço `signaling`:
    - **Settings → Networking → Generate Domain**: gera a URL pública.
-   - **Settings → Source**: confira que o deploy automático da branch `main` está ligado (só no painel) e que **Wait for CI** está ligado. Se não estiver, ligue. A opção só aparece depois que o GitHub tiver rodado o workflow com `on: push: branches: [main]`.
-   - **Settings → Build**: confira que os watch paths da tabela estão lá.
+   - **Settings → Source**: confira que o deploy automático da branch `main` está ligado (só no painel).
 8. Faça um push na `main`. O deploy fica em `WAITING` até o CI terminar. Depois rode `curl https://<dominio>/health`; a resposta deve ser `{"status":"ok"}`.
 
 ## Como saber se está sincronizado

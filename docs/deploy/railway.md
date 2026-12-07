@@ -41,6 +41,7 @@ Antes de começar, o repositório precisa estar no GitHub com o CI rodando na `m
    npm install -g @railway/cli
    railway login
    ```
+   **No Windows**, faça também o ajuste da seção [Windows: erro "requires Railway CLI 5.42.1"](#windows-erro-requires-railway-cli-5421).
 3. No painel, crie um projeto vazio chamado `teleconsulta` (**New Project → Empty Project**).
 4. Dê ao GitHub App do Railway acesso ao repositório. O painel pede isso na primeira vez que um serviço usa o GitHub.
 5. Confira que `GITHUB_REPO` em `.railway/railway.ts` é `natannaelicarodev/teleconsulta`.
@@ -66,6 +67,25 @@ railway config plan
 Sem diferenças, o painel está igual ao `railway.ts`. Se mudar algo no painel, rode `railway config plan` e leve a mudança para o arquivo, ou aplique o arquivo de novo.
 
 ## Problemas comuns
+
+### Windows: erro "requires Railway CLI 5.42.1"
+
+O `railway config plan` falha com `This version of railway/iac requires Railway CLI 5.42.1 or newer`, mesmo com a CLI mais nova. Não é questão de versão.
+
+Ao ser carregado pela CLI, o SDK `railway` (todas as versões de 3.18.0 a 3.20.3) roda `execFileSync(process.env._ || "railway", ["--version"])`. Instalada pelo npm, a CLI só cria `railway.cmd` e `railway.ps1`, e o Node não executa esses arquivos sem shell: dá `ENOENT` ou `EINVAL`. O SDK captura esse erro e mostra a mensagem de versão antiga.
+
+Correção, uma vez só: coloque a pasta do `railway.exe` no início do PATH do usuário.
+
+```powershell
+$bin = "$env:APPDATA\npm\node_modules\@railway\cli\bin"
+[Environment]::SetEnvironmentVariable('Path', "$bin;" + [Environment]::GetEnvironmentVariable('Path', 'User'), 'User')
+```
+
+Feche e abra o terminal, rode `(Get-Command railway).Source` e confira que o caminho termina em `railway.exe`. Alternativas que também resolvem: instalar a CLI com `scoop install railway`, ou usar o WSL, que é o caminho que a documentação do Railway recomenda no Windows.
+
+Para uma sessão só, sem mexer no PATH: `$env:_ = "$env:APPDATA\npm\node_modules\@railway\cli\bin\railway.exe"`.
+
+### Outros
 
 - `nx: not found` no build: as devDependencies não foram instaladas. O Nx está em devDependencies e roda no build.
 - O healthcheck falha: o servidor escuta em `0.0.0.0:$PORT`. Confira se você não definiu uma `PORT` fixa no painel.

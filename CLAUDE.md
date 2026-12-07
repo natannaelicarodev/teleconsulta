@@ -125,6 +125,8 @@ Regras:
 
 - A partir da Etapa 1: uma tarefa por branch (`feat/<descricao-curta>` ou `fix/<descricao-curta>`), PR para a `main` e merge só com o CI verde. Nada direto na `main`.
 - Conventional Commits com escopo opcional da lista do `commitlint.config.mjs`: `web`, `web-e2e`, `signaling`, `contracts`, `webrtc`, `call-machine`, `ci`, `deps`, `docs`, `repo`. Ex.: `feat(web): add screen sharing`.
+- O título do PR vira o commit do squash e é validado pelo commitlint no CI (check `Conventional Commits title`).
+- Actions do GitHub fixadas por SHA com comentário da versão; o Dependabot (só `github-actions`, mensal) atualiza.
 - Commits pequenos. Não faça commit nem push sem eu pedir. Não pule hooks (`--no-verify`).
 
 ## Dados e LGPD

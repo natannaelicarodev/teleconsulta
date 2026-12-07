@@ -35,5 +35,8 @@
       "scope:web",
       "type:app"
     ]
+  },
+  "dependencies": {
+    "@teleconsulta/media": "*"
   }
 }

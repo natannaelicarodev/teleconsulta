@@ -28,7 +28,33 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
+      testIgnore: /media-denied/,
+      use: {
+        ...devices['Desktop Chrome'],
+        launchOptions: {
+          // Fake camera (test pattern) and microphone (beep), and grant the
+          // permission prompt automatically.
+          args: [
+            '--use-fake-ui-for-media-stream',
+            '--use-fake-device-for-media-stream',
+          ],
+        },
+      },
+    },
+    {
+      // Separate browser: the permission prompt is answered "Block", so
+      // getUserMedia rejects with a real NotAllowedError.
+      name: 'chromium-media-denied',
+      testMatch: /media-denied/,
+      use: {
+        ...devices['Desktop Chrome'],
+        launchOptions: {
+          args: [
+            '--use-fake-ui-for-media-stream=deny',
+            '--use-fake-device-for-media-stream',
+          ],
+        },
+      },
     },
   ],
 });

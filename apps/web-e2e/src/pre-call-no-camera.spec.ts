@@ -10,9 +10,12 @@ test.describe('pre-call page without a camera', () => {
   test('goes on with the microphone and explains, without an error', async ({
     page,
   }) => {
-    await expect(page.getByRole('status')).toContainText(
-      'Nenhuma câmera encontrada — você pode seguir só com o microfone.',
-    );
+    await expect(
+      page.getByRole('status').filter({
+        hasText:
+          'Nenhuma câmera encontrada — você pode seguir só com o microfone.',
+      }),
+    ).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Câmera', pressed: false }),
@@ -28,9 +31,9 @@ test.describe('pre-call page without a camera', () => {
   });
 
   test('has no accessibility violations', async ({ page }) => {
-    await expect(page.getByRole('status')).toContainText(
-      'Nenhuma câmera encontrada',
-    );
+    await expect(
+      page.getByRole('status').filter({ hasText: 'Nenhuma câmera encontrada' }),
+    ).toBeVisible();
 
     await expectNoA11yViolations(page);
   });

@@ -97,7 +97,12 @@ jobs:
 
       - uses: nrwl/nx-set-shas@e602fada7ad5987b0f7b1905e7a99ea1c661514c # v5.1.0
 
+      # Firefox refuses to start as root when $HOME (/github/home) belongs
+      # to another user (pwuser in the image). Playwright's documented
+      # workaround is HOME=/root for the step that runs the tests.
       - run: npx nx affected -t e2e
+        env:
+          HOME: /root
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}

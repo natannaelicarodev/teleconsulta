@@ -1,5 +1,6 @@
-# Keeps the SHA-pinned GitHub Actions (and their "# vX.Y.Z" comments) up to
-# date. npm dependencies are updated by hand on purpose.
+# Keeps the SHA-pinned GitHub Actions (and their "# vX.Y.Z" comments) and the
+# E2E Playwright image up to date. npm dependencies are updated by hand on
+# purpose.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -10,6 +11,17 @@ updates:
       github-actions:
         patterns: ['*']
     # PR title "ci(deps): bump ...", which passes the PR title check.
+    commit-message:
+      prefix: ci
+      include: scope
+
+  # The E2E container image (tag + digest) in apps/web-e2e/Dockerfile.
+  # @playwright/test must be bumped to the same version in the same PR:
+  # the "Playwright image" CI job fails until they match.
+  - package-ecosystem: docker
+    directory: /apps/web-e2e
+    schedule:
+      interval: monthly
     commit-message:
       prefix: ci
       include: scope

@@ -26,4 +26,4 @@ Como funciona ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)):
 5. No GitHub: **Settings → Secrets and variables → Actions → New repository secret**:
    - `CLOUDFLARE_API_TOKEN`: o token do passo 4.
    - `CLOUDFLARE_ACCOUNT_ID`: o ID do passo 3.
-6. Rode o CI de novo (um push ou **Re-run all jobs**). O `deploy-web` publica em `https://teleconsulta.pages.dev`, e cada PR ganha `https://<branch>.teleconsulta.pages.dev`.
+6. Rode o CI de novo (um push ou **Re-run all jobs**). O `deploy-web` publica em `https://teleconsulta-8cv.pages.dev`, e cada PR ganha `https://<branch>.teleconsulta-8cv.pages.dev`. O sufixo `-8cv` aparece porque o subdomínio `teleconsulta` já estava em uso no `pages.dev`; o nome do projeto continua `teleconsulta`.

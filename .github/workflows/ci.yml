@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  # Railway's "Wait for CI" requires a workflow triggered by pushes to main.
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+# One run per PR/branch. On PRs a new push cancels the old run; on main runs
+# are never cancelled, so every merged commit gets a complete result (a
+# cancelled run would block Railway's "Wait for CI").
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  main:
+    name: Format, lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Full history so Nx can compare against the last successful main.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # Sets NX_BASE/NX_HEAD: the commit range that "affected" compares.
+      - uses: nrwl/nx-set-shas@v5
+
+      - run: npx nx format:check --all
+
+      - run: npx nx affected -t lint test build typecheck
+
+  e2e:
+    name: E2E (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - uses: nrwl/nx-set-shas@v5
+
+      # Only Chromium, plus the OS libraries it needs.
+      - run: npx playwright install --with-deps chromium
+
+      - run: npx nx affected -t e2e
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: apps/web-e2e/test-output/playwright/
+          retention-days: 7
+          if-no-files-found: ignore

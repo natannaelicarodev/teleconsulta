@@ -15,15 +15,15 @@ Este checklist reúne o resultado de cada item em várias camadas: teste manual 
 
 ## Ambiente
 
-| Campo            | Valor                                                                                    |
-| ---------------- | ---------------------------------------------------------------------------------------- |
-| Data             | 2026-12-07                                                                               |
-| Manual           | Chrome no Windows, webcam Logitech C270 (câmera e microfone), microfone USB Fifine, fone |
-| E2E              | Chromium e Firefox do Playwright 1.65.2, na imagem oficial (CI) e no Windows (local)     |
-| Leitor virtual   | `@guidepup/virtual-screen-reader` 0.33.0                                                 |
-| NVDA             | 2026.3.2 (versão do Guidepup), em inglês, Chrome, `windows-latest`                       |
-| Run do NVDA      | RUN_URL                                                                                  |
-| Safari e Android | não testados (seções C e E)                                                              |
+| Campo            | Valor                                                                                         |
+| ---------------- | --------------------------------------------------------------------------------------------- |
+| Data             | 2026-12-07                                                                                    |
+| Manual           | Chrome no Windows, webcam Logitech C270 (câmera e microfone), microfone USB Fifine, fone      |
+| E2E              | Chromium e Firefox do Playwright 1.65.2, na imagem oficial (CI) e no Windows (local)          |
+| Leitor virtual   | `@guidepup/virtual-screen-reader` 0.33.0                                                      |
+| NVDA             | 2026.3.2 (versão do Guidepup), em inglês, Chrome, `windows-latest`                            |
+| Run do NVDA      | [run 47943312283](https://github.com/natannaelicarodev/teleconsulta/actions/runs/47943312283) |
+| Safari e Android | não testados (seções C e E)                                                                   |
 
 ## Escopo por navegador
 

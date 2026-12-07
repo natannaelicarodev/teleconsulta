@@ -89,6 +89,7 @@ Guias: [Cloudflare Pages](docs/deploy/cloudflare-pages.md) · [Railway](docs/dep
 - [ADR 0003: ESLint 10 com override para jsx-a11y e eslint-plugin-react](docs/adr/0003-eslint-10-com-override-jsx-a11y.md)
 - [ADR 0004: Infraestrutura do Railway como código](docs/adr/0004-railway-iac.md)
 - [ADR 0005: Deploy do Pages com `npx wrangler`, sem a wrangler-action](docs/adr/0005-deploy-pages-via-npx-wrangler.md)
+- [ADR 0006: Mídia local por loop de reconciliação](docs/adr/0006-midia-local-por-reconciliacao.md)
 
 ## Roadmap
 

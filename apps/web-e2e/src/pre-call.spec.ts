@@ -48,14 +48,30 @@ test.describe('pre-call page', () => {
     await expectPlaying(page.getByLabel('Prévia da sua câmera'));
   });
 
-  test('turns the microphone off without touching the camera', async ({
+  test('turns the microphone off without restarting the camera', async ({
     page,
   }) => {
+    const video = page.getByLabel('Prévia da sua câmera');
+    await expectPlaying(video);
+    const cameraTrackId = () =>
+      video.evaluate(
+        (el: HTMLVideoElement) =>
+          (el.srcObject as MediaStream | null)?.getVideoTracks()[0]?.id,
+      );
+    const before = await cameraTrackId();
+
     const microphone = page.getByRole('button', { name: 'Microfone' });
     await microphone.click();
-
     await expect(microphone).toHaveAttribute('aria-pressed', 'false');
-    await expectPlaying(page.getByLabel('Prévia da sua câmera'));
+    await microphone.click();
+    await expect(microphone).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      page.getByText('Pedindo acesso aos dispositivos…'),
+    ).toHaveCount(0);
+
+    expect(before).toBeTruthy();
+    expect(await cameraTrackId()).toBe(before);
+    await expectPlaying(video);
   });
 
   test('has no accessibility violations with the preview on', async ({

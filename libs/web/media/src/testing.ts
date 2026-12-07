@@ -57,3 +57,118 @@ export function mediaError(name: string, message = ''): Error {
   error.name = name;
   return error;
 }
+
+/** Resolves after pending promise callbacks (microtasks) have run. */
+export function flush(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+export interface FakeGetUserMediaCall {
+  constraints: MediaStreamConstraints;
+  settled: boolean;
+  /** Resolves with one fake track per requested kind. */
+  grant(): MediaStream;
+  /** Rejects with an error of this name (e.g. NotAllowedError). */
+  deny(name: string): void;
+}
+
+export interface FakeMediaEnvOptions {
+  cameras?: number;
+  microphones?: number;
+  /** enumerateDevices rejects. */
+  enumerateFails?: boolean;
+  isSecureContext?: boolean;
+}
+
+/**
+ * A whole fake browser media environment: devices, devicechange and a
+ * getUserMedia whose calls the test settles by hand, in any order.
+ * Tracks how many calls are in flight at once (`maxInFlight`).
+ */
+export function createFakeMediaEnv(options: FakeMediaEnvOptions = {}) {
+  let cameras = options.cameras ?? 1;
+  let microphones = options.microphones ?? 1;
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const calls: FakeGetUserMediaCall[] = [];
+  const deviceListeners = new Set<() => void>();
+
+  const info = (kind: MediaDeviceKind, index: number) =>
+    ({
+      deviceId: `${kind}-${index}`,
+      groupId: '',
+      kind,
+      label: `${kind} ${index}`,
+      toJSON: () => ({}),
+    }) as MediaDeviceInfo;
+
+  const createStream = (tracks: MediaStreamTrack[]) =>
+    fakeStream(...(tracks as unknown as FakeTrack[]));
+
+  const getUserMedia = (constraints?: MediaStreamConstraints) => {
+    const pending = deferred<MediaStream>();
+    inFlight += 1;
+    maxInFlight = Math.max(maxInFlight, inFlight);
+    const call: FakeGetUserMediaCall = {
+      constraints: constraints ?? {},
+      settled: false,
+      grant() {
+        const tracks: FakeTrack[] = [];
+        if (call.constraints.video) tracks.push(new FakeTrack('video'));
+        if (call.constraints.audio) tracks.push(new FakeTrack('audio'));
+        const stream = fakeStream(...tracks);
+        call.settled = true;
+        inFlight -= 1;
+        pending.resolve(stream);
+        return stream;
+      },
+      deny(name) {
+        call.settled = true;
+        inFlight -= 1;
+        pending.reject(mediaError(name));
+      },
+    };
+    calls.push(call);
+    return pending.promise;
+  };
+
+  const env = {
+    isSecureContext: options.isSecureContext ?? true,
+    createStream,
+    mediaDevices: {
+      getUserMedia,
+      enumerateDevices: () =>
+        options.enumerateFails
+          ? Promise.reject(mediaError('NotSupportedError'))
+          : Promise.resolve([
+              ...Array.from({ length: cameras }, (_, i) =>
+                info('videoinput', i),
+              ),
+              ...Array.from({ length: microphones }, (_, i) =>
+                info('audioinput', i),
+              ),
+            ]),
+      addEventListener: (_type: 'devicechange', listener: () => void) =>
+        deviceListeners.add(listener),
+      removeEventListener: (_type: 'devicechange', listener: () => void) =>
+        deviceListeners.delete(listener),
+    },
+  };
+
+  return {
+    env,
+    calls,
+    get maxInFlight() {
+      return maxInFlight;
+    },
+    /** Calls not yet granted or denied. */
+    pending: () => calls.filter((call) => !call.settled),
+    /** Plugs or unplugs devices and fires devicechange. */
+    setDevices(next: { cameras?: number; microphones?: number }) {
+      cameras = next.cameras ?? cameras;
+      microphones = next.microphones ?? microphones;
+      deviceListeners.forEach((listener) => listener());
+    },
+    deviceListenerCount: () => deviceListeners.size,
+  };
+}

@@ -5,7 +5,7 @@ import { CameraPreview } from './CameraPreview';
 describe('CameraPreview', () => {
   it('shows the stream in a muted, mirrored video', () => {
     const stream = fakeStream(new FakeTrack('video'));
-    render(<CameraPreview stream={stream} cameraOn />);
+    render(<CameraPreview stream={stream} placeholder={null} />);
 
     const video = screen.getByLabelText(
       'Prévia da sua câmera',
@@ -19,7 +19,7 @@ describe('CameraPreview', () => {
     render(
       <CameraPreview
         stream={fakeStream(new FakeTrack('audio'))}
-        cameraOn={false}
+        placeholder="Câmera desligada"
       />,
     );
 
@@ -28,7 +28,7 @@ describe('CameraPreview', () => {
   });
 
   it('shows nothing while the camera is starting', () => {
-    render(<CameraPreview stream={null} cameraOn />);
+    render(<CameraPreview stream={null} placeholder={null} />);
 
     expect(screen.queryByText('Câmera desligada')).toBeNull();
   });

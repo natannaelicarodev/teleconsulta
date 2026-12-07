@@ -3,8 +3,8 @@ import { VideoOff } from 'lucide-react';
 
 interface CameraPreviewProps {
   stream: MediaStream | null;
-  /** Off shows "Câmera desligada"; on without video is still starting. */
-  cameraOn: boolean;
+  /** Shown when there is no video, e.g. "Câmera desligada". */
+  placeholder: string | null;
 }
 
 /**
@@ -12,7 +12,7 @@ interface CameraPreviewProps {
  * other person will see the unmirrored image). Muted so the user does not
  * hear their own microphone.
  */
-export function CameraPreview({ stream, cameraOn }: CameraPreviewProps) {
+export function CameraPreview({ stream, placeholder }: CameraPreviewProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const hasVideo = (stream?.getVideoTracks().length ?? 0) > 0;
 
@@ -36,10 +36,10 @@ export function CameraPreview({ stream, cameraOn }: CameraPreviewProps) {
           playsInline
           muted
         />
-      ) : cameraOn ? null : (
+      ) : placeholder === null ? null : (
         <div className="flex h-full flex-col items-center justify-center gap-2 text-neutral-100">
           <VideoOff aria-hidden="true" className="size-8" />
-          <p>Câmera desligada</p>
+          <p>{placeholder}</p>
         </div>
       )}
     </div>

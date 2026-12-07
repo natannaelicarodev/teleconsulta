@@ -28,7 +28,7 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: /media-denied/,
+      testIgnore: /media-denied|no-camera/,
       use: {
         ...devices['Desktop Chrome'],
         launchOptions: {
@@ -37,6 +37,20 @@ export default defineConfig({
           args: [
             '--use-fake-ui-for-media-stream',
             '--use-fake-device-for-media-stream',
+          ],
+        },
+      },
+    },
+    {
+      // Microphones but no camera: device-count applies to cameras only.
+      name: 'chromium-no-camera',
+      testMatch: /no-camera/,
+      use: {
+        ...devices['Desktop Chrome'],
+        launchOptions: {
+          args: [
+            '--use-fake-ui-for-media-stream',
+            '--use-fake-device-for-media-stream=device-count=0',
           ],
         },
       },

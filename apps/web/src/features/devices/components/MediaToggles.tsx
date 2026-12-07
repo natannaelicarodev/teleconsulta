@@ -12,6 +12,9 @@ interface MediaTogglesProps {
   micOn: boolean;
   onToggleCamera: () => void;
   onToggleMicrophone: () => void;
+  /** No such device: the button cannot do anything. */
+  cameraDisabled?: boolean;
+  micDisabled?: boolean;
 }
 
 /**
@@ -23,6 +26,8 @@ export function MediaToggles({
   micOn,
   onToggleCamera,
   onToggleMicrophone,
+  cameraDisabled = false,
+  micDisabled = false,
 }: MediaTogglesProps) {
   return (
     <div className="flex flex-wrap gap-3">
@@ -32,6 +37,7 @@ export function MediaToggles({
         variant={cameraOn ? 'secondary' : 'destructive'}
         className={cameraOn ? undefined : OFF_CLASSES}
         aria-pressed={cameraOn}
+        disabled={cameraDisabled}
         onClick={onToggleCamera}
       >
         {cameraOn ? (
@@ -47,6 +53,7 @@ export function MediaToggles({
         variant={micOn ? 'secondary' : 'destructive'}
         className={micOn ? undefined : OFF_CLASSES}
         aria-pressed={micOn}
+        disabled={micDisabled}
         onClick={onToggleMicrophone}
       >
         {micOn ? <Mic aria-hidden="true" /> : <MicOff aria-hidden="true" />}

@@ -105,3 +105,23 @@ export function describeMediaError(error: MediaError): MediaErrorMessage {
       };
   }
 }
+
+/**
+ * Informational notice (role="status", not an error) for devices the
+ * browser did not list. Without a camera the user can still go on.
+ */
+export function describeMissingDevices(missing: {
+  camera: boolean;
+  microphone: boolean;
+}): string | null {
+  if (missing.camera && missing.microphone) {
+    return 'Nenhuma câmera ou microfone encontrado. Conecte um dispositivo para testar.';
+  }
+  if (missing.camera) {
+    return 'Nenhuma câmera encontrada — você pode seguir só com o microfone.';
+  }
+  if (missing.microphone) {
+    return 'Nenhum microfone encontrado — você pode seguir só com a câmera.';
+  }
+  return null;
+}

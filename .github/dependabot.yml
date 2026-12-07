@@ -1,0 +1,15 @@
+# Keeps the SHA-pinned GitHub Actions (and their "# vX.Y.Z" comments) up to
+# date. npm dependencies are updated by hand on purpose.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ['*']
+    # PR title "ci(deps): bump ...", which passes the PR title check.
+    commit-message:
+      prefix: ci
+      include: scope

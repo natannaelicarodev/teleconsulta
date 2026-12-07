@@ -1,0 +1,110 @@
+# Teleconsulta
+
+<!-- TODO: troque <usuario>/<repo> depois de criar o repositório no GitHub. -->
+
+[![CI](https://github.com/<usuario>/<repo>/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/<usuario>/<repo>/actions/workflows/ci.yml)
+<!-- TODO: badges de deploy (Cloudflare Pages e Railway) quando os serviços estiverem no ar. -->
+
+Plataforma de teleconsulta entre médico e paciente, com videochamada 1:1 feita com **WebRTC nativo**, sem SDK de vídeo pronto. É um projeto de portfólio.
+
+> **Status:** Etapa 0 (fundação). O front mostra "Teleconsulta — em construção" e o servidor de sinalização responde `GET /health`.
+
+> **Dados e LGPD:** só dados fictícios. Nada é gravado. Vídeo, áudio e chat vão direto entre os navegadores; o servidor nunca recebe mídia.
+
+## Stack
+
+| Camada                         | Escolha                                                         |
+| ------------------------------ | --------------------------------------------------------------- |
+| Monorepo                       | Nx 24 (npm workspaces, TypeScript project references)           |
+| Front (`apps/web`)             | React 19, TypeScript 6, Vite 8, Tailwind CSS 4                  |
+| Sinalização (`apps/signaling`) | Node.js 24, Fastify 5 (Socket.IO entra na Etapa 2)              |
+| Mídia                          | WebRTC nativo (`RTCPeerConnection`, `RTCDataChannel`)           |
+| Testes                         | Vitest 5, Testing Library, Playwright                           |
+| Qualidade                      | ESLint 10, Prettier, Husky, lint-staged, commitlint             |
+| CI/CD                          | GitHub Actions, Cloudflare Pages (front), Railway (sinalização) |
+
+Ainda não instaladas, entram nas próximas etapas: React Router, XState, Zod, Socket.IO, shadcn/ui, TanStack Query e axe-core.
+
+## Estrutura
+
+```
+apps/
+  web/                  React + Vite. Telas; sem lógica de WebRTC
+  web-e2e/              Playwright
+  signaling/            Fastify: sala de espera, repasse de SDP/ICE, /health
+libs/
+  shared/contracts/     contratos dos eventos (front e servidor)
+  web/webrtc/           RTCPeerConnection, perfect negotiation (sem React)
+  web/call-machine/     máquina de estados da chamada
+.railway/               infraestrutura do Railway como código
+docs/                   plano, ADRs e guias de deploy
+```
+
+As regras de dependência entre projetos são garantidas no lint, com tags do Nx e `@nx/enforce-module-boundaries`:
+
+- O app web não importa `libs/web/webrtc` e não usa `RTCPeerConnection`. Ele fala com `call-machine`.
+- `webrtc`, `call-machine` e `contracts` não importam React.
+- O servidor só importa `scope:shared`.
+
+## Como rodar localmente
+
+Pré-requisitos: Node.js 24 (veja `.nvmrc`) e npm 11.
+
+```bash
+npm ci                              # instala dependências e ativa os hooks do Husky
+npx nx serve web                    # front em http://localhost:4200
+npx nx serve signaling              # servidor em http://localhost:3000/health
+```
+
+Testes e verificações:
+
+```bash
+npx nx run-many -t lint test build typecheck   # tudo
+npx nx test <projeto>                          # unidade de um projeto
+npx playwright install chromium                # uma vez, antes do E2E
+npx nx e2e web-e2e                             # E2E (build + preview + Playwright)
+npx nx format:check --all                      # formatação
+npx nx graph                                   # grafo de dependências
+```
+
+Commits seguem o Conventional Commits, com escopo opcional, mas restrito: `web`, `web-e2e`, `signaling`, `contracts`, `webrtc`, `call-machine`, `ci`, `deps`, `docs`, `repo`. Exemplo: `feat(web): add device picker`.
+
+## CI/CD
+
+Todo PR e todo push na `main` rodam [`ci.yml`](.github/workflows/ci.yml):
+
+1. `nx format:check` e `nx affected -t lint test build typecheck`
+2. E2E com Playwright (Chromium). O relatório fica como artefato por 7 dias.
+3. Deploy do front no Cloudflare Pages, só se tudo passou: preview no PR, produção na `main`.
+
+O servidor faz deploy no Railway a cada push na `main`, depois que o CI passa (Wait for CI).
+
+Guias: [Cloudflare Pages](docs/deploy/cloudflare-pages.md) · [Railway](docs/deploy/railway.md)
+
+## Decisões técnicas
+
+- [ADR 0001: WebRTC nativo, sem SDK de vídeo](docs/adr/0001-webrtc-nativo.md)
+- [ADR 0002: TypeScript 6.0, não 7](docs/adr/0002-typescript-6.md)
+- [ADR 0003: ESLint 10 com override para jsx-a11y e eslint-plugin-react](docs/adr/0003-eslint-10-com-override-jsx-a11y.md)
+- [ADR 0004: Infraestrutura do Railway como código](docs/adr/0004-railway-iac.md)
+
+## Roadmap
+
+Fase 1, videochamada 1:1 ([plano completo](docs/plano-fase-1.md)):
+
+- [x] Etapa 0: fundação (monorepo, qualidade, CI, deploy preparado, ADRs)
+- [ ] Etapa 1: pré-chamada (preview da câmera, escolha de dispositivos, medidor de volume)
+- [ ] Etapa 2: sinalização e sala de espera
+- [ ] Etapa 3: chamada 1:1 (perfect negotiation, XState, TURN)
+- [ ] Etapa 4: robustez (qualidade da conexão, reconexão, compartilhar tela, chat)
+- [ ] Etapa 5: vitrine (E2E completo, Lighthouse, axe, demo)
+
+Próximas fases:
+
+- Fase 2: transcrição e resumo da consulta com IA
+- Fase 3: prontuário colaborativo em tempo real (Yjs)
+- Fase 4: divisão em microfrontends (Module Federation)
+
+## Licença
+
+[MIT](LICENSE)

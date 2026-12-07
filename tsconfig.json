@@ -23,6 +23,9 @@
     },
     {
       "path": "./.railway"
+    },
+    {
+      "path": "./libs/web/media"
     }
   ],
   "compilerOptions": {}

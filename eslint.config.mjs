@@ -47,7 +47,11 @@ const eslintConfig = [
             // type: layers. Apps talk to the state machine, never to webrtc.
             {
               sourceTag: 'type:app',
-              onlyDependOnLibsWithTags: ['type:state', 'type:contracts'],
+              onlyDependOnLibsWithTags: [
+                'type:state',
+                'type:media',
+                'type:contracts',
+              ],
             },
             {
               sourceTag: 'type:e2e',
@@ -55,7 +59,17 @@ const eslintConfig = [
             },
             {
               sourceTag: 'type:state',
-              onlyDependOnLibsWithTags: ['type:webrtc', 'type:contracts'],
+              onlyDependOnLibsWithTags: [
+                'type:webrtc',
+                'type:media',
+                'type:contracts',
+              ],
+              bannedExternalImports: reactPackages,
+            },
+            {
+              // Pure media logic (devices, streams, errors, audio level).
+              sourceTag: 'type:media',
+              onlyDependOnLibsWithTags: ['type:contracts'],
               bannedExternalImports: reactPackages,
             },
             {

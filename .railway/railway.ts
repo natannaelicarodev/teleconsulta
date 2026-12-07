@@ -26,6 +26,9 @@ export default defineRailway(() => {
         'package-lock.json',
         'nx.json',
         'tsconfig.base.json',
+        // Railpack reads the Node version from .nvmrc; npm ci reads .npmrc.
+        '.nvmrc',
+        '.npmrc',
       ],
     },
     // Output path checked against the real esbuild output.

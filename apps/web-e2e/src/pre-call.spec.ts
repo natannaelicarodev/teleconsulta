@@ -26,7 +26,11 @@ test.describe('pre-call page', () => {
       page.getByRole('button', { name: 'Câmera', pressed: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Microfone', pressed: true }),
+      page.getByRole('button', {
+        name: 'Microfone',
+        exact: true,
+        pressed: true,
+      }),
     ).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
@@ -122,7 +126,10 @@ test.describe('pre-call page', () => {
       reloads: [],
     };
 
-    const microphone = page.getByRole('button', { name: 'Microfone' });
+    const microphone = page.getByRole('button', {
+      name: 'Microfone',
+      exact: true,
+    });
     await microphone.click();
     await expect(microphone).toHaveAttribute('aria-pressed', 'false');
     expect(await unchanged()).toEqual(expected);
@@ -155,10 +162,14 @@ test.describe('pre-call page', () => {
     page,
   }) => {
     await page.getByRole('button', { name: 'Câmera' }).click();
-    await page.getByRole('button', { name: 'Microfone' }).click();
+    await page.getByRole('button', { name: 'Microfone', exact: true }).click();
     await expect(page.getByText('Câmera desligada')).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Microfone', pressed: false }),
+      page.getByRole('button', {
+        name: 'Microfone',
+        exact: true,
+        pressed: false,
+      }),
     ).toBeVisible();
 
     await expectNoA11yViolations(page);

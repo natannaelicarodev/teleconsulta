@@ -18,7 +18,11 @@ test.describe('pre-call page without a camera', () => {
       page.getByRole('button', { name: 'Câmera', pressed: false }),
     ).toBeDisabled();
     await expect(
-      page.getByRole('button', { name: 'Microfone', pressed: true }),
+      page.getByRole('button', {
+        name: 'Microfone',
+        exact: true,
+        pressed: true,
+      }),
     ).toBeEnabled();
     await expect(page.getByLabel('Prévia da sua câmera')).toBeHidden();
   });

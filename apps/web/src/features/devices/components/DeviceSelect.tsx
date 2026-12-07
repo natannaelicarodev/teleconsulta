@@ -10,6 +10,8 @@ interface DeviceSelectProps {
   /** Name for devices without a label, e.g. "Câmera" becomes "Câmera 2". */
   fallbackName: string;
   disabled?: boolean;
+  /** Text of the placeholder shown while value is null. */
+  emptyLabel?: string;
 }
 
 /**
@@ -24,6 +26,7 @@ export function DeviceSelect({
   onChange,
   fallbackName,
   disabled = false,
+  emptyLabel = 'Nenhum em uso',
 }: DeviceSelectProps) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -39,7 +42,7 @@ export function DeviceSelect({
       >
         {value === null && (
           <option value="" disabled>
-            Nenhum em uso
+            {emptyLabel}
           </option>
         )}
         {devices.map((device, index) => (

@@ -10,12 +10,15 @@ export interface DevicePreference {
   videoInputLabel?: string;
   audioInputId?: string;
   audioInputLabel?: string;
+  audioOutputId?: string;
+  audioOutputLabel?: string;
 }
 
 /** A remembered device for one kind; null means the browser default. */
 export interface DeviceChoice {
   videoInputId: string | null;
   audioInputId: string | null;
+  audioOutputId: string | null;
 }
 
 export const DEVICE_PREFERENCE_KEY = 'teleconsulta:device-preference';
@@ -27,6 +30,8 @@ const FIELDS = [
   'videoInputLabel',
   'audioInputId',
   'audioInputLabel',
+  'audioOutputId',
+  'audioOutputLabel',
 ] as const;
 
 function defaultStorage(): StorageLike | undefined {
@@ -105,7 +110,8 @@ function find(
  */
 export function resolveDeviceChoice(
   preference: DevicePreference,
-  available: Pick<DeviceLists, 'videoInputs' | 'audioInputs'>,
+  available: Pick<DeviceLists, 'videoInputs' | 'audioInputs'> &
+    Partial<Pick<DeviceLists, 'audioOutputs'>>,
 ): DeviceChoice {
   return {
     videoInputId: find(
@@ -117,6 +123,11 @@ export function resolveDeviceChoice(
       available.audioInputs,
       preference.audioInputId,
       preference.audioInputLabel,
+    ),
+    audioOutputId: find(
+      available.audioOutputs ?? [],
+      preference.audioOutputId,
+      preference.audioOutputLabel,
     ),
   };
 }

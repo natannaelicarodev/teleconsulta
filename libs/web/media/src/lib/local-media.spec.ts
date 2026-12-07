@@ -396,6 +396,209 @@ describe('createLocalMedia', () => {
     });
   });
 
+  describe('device selection', () => {
+    const videoConstraint = (
+      fake: ReturnType<typeof createFakeMediaEnv>,
+      i: number,
+    ) => fake.calls[i]?.constraints.video;
+
+    it('reports the device of each live track', async () => {
+      const { media } = await startLive({ cameras: 2, microphones: 2 });
+
+      expect(media.getSnapshot().selected).toEqual({
+        camera: 'videoinput-0',
+        microphone: 'audioinput-0',
+      });
+    });
+
+    it('switches only the camera, stopping the old track first (exact)', async () => {
+      const { fake, media, first } = await startLive({ cameras: 2 });
+      const [oldVideo, audio] = tracksOf(first);
+
+      media.selectDevice('camera', 'videoinput-1');
+      await flush();
+
+      expect(oldVideo?.stopCalls).toBe(1);
+      expect(fake.calls[1]?.constraints).toEqual({
+        video: { deviceId: { exact: 'videoinput-1' } },
+        audio: false,
+      });
+      fake.calls[1]?.grant();
+      await flush();
+
+      expect(audio?.stopCalls).toBe(0);
+      expect(media.getSnapshot().selected.camera).toBe('videoinput-1');
+      expect(fake.calls).toHaveLength(2);
+      expect(fake.maxInFlight).toBe(1);
+    });
+
+    it('a new microphone keeps the mute state', async () => {
+      const { fake, media } = await startLive({ microphones: 2 });
+      media.setMicOn(false);
+
+      media.selectDevice('microphone', 'audioinput-1');
+      await flush();
+      const granted = fake.calls[1]?.grant();
+      await flush();
+
+      expect(granted && tracksOf(granted)[0]?.enabled).toBe(false);
+      expect(media.getSnapshot().selected.microphone).toBe('audioinput-1');
+      expect(media.getSnapshot().micOn).toBe(false);
+    });
+
+    it('selecting the device already in use does nothing', async () => {
+      const { fake, media } = await startLive({ cameras: 2 });
+      media.selectDevice('camera', 'videoinput-1');
+      await flush();
+      fake.calls[1]?.grant();
+      await flush();
+
+      media.selectDevice('camera', 'videoinput-1');
+      await flush();
+
+      expect(fake.calls).toHaveLength(2);
+    });
+
+    it('a chosen device that fails shows an error and does not retry by itself', async () => {
+      const { fake, media, first } = await startLive({ cameras: 2 });
+
+      media.selectDevice('camera', 'videoinput-1');
+      await flush();
+      fake.calls[1]?.deny('OverconstrainedError');
+      await flush();
+      await flush();
+
+      expect(media.getSnapshot().errors.camera).toEqual({
+        kind: 'device-not-found',
+        target: 'camera',
+      });
+      expect(tracksOf(first)[1]?.stopCalls).toBe(0);
+      expect(fake.calls).toHaveLength(2);
+    });
+
+    it('a chosen device that is unplugged falls back to the default', async () => {
+      const { fake, media } = await startLive({ cameras: 2 });
+      media.selectDevice('camera', 'videoinput-1');
+      await flush();
+      const chosen = fake.calls[1]?.grant();
+      await flush();
+
+      fake.setDevices({ cameras: 1 });
+      if (chosen) tracksOf(chosen)[0]?.end();
+      await flush();
+
+      expect(videoConstraint(fake, 2)).toBe(true);
+    });
+
+    it('asks for the remembered device with ideal on the first request', async () => {
+      const fake = createFakeMediaEnv({ cameras: 2 });
+      const media = createLocalMedia(fake.env, {
+        preference: { videoInputId: 'videoinput-1' },
+      });
+      media.start();
+      await flush();
+
+      expect(fake.calls[0]?.constraints).toEqual({
+        video: { deviceId: { ideal: 'videoinput-1' } },
+        audio: true,
+      });
+    });
+
+    it('finds the remembered device by label when its id changed', async () => {
+      const fake = createFakeMediaEnv({ cameras: 2 });
+      const media = createLocalMedia(fake.env, {
+        preference: { videoInputId: 'old-id', videoInputLabel: 'videoinput 1' },
+      });
+      media.start();
+      await flush();
+
+      expect(videoConstraint(fake, 0)).toEqual({
+        deviceId: { ideal: 'videoinput-1' },
+      });
+    });
+
+    const startRemembered = async () => {
+      const fake = createFakeMediaEnv({ cameras: 2 });
+      const media = createLocalMedia(fake.env, {
+        preference: { videoInputId: 'videoinput-1' },
+      });
+      media.start();
+      await flush();
+      return { fake, media };
+    };
+
+    it('asks once with exact when the browser ignores the ideal (Chromium)', async () => {
+      const { fake, media } = await startRemembered();
+
+      fake.calls[0]?.grant({ video: 'videoinput-0' });
+      await flush();
+      await flush();
+
+      expect(fake.calls[1]?.constraints).toEqual({
+        video: { deviceId: { exact: 'videoinput-1' } },
+        audio: false,
+      });
+      fake.calls[1]?.grant();
+      await flush();
+      await flush();
+
+      expect(media.getSnapshot().selected.camera).toBe('videoinput-1');
+      expect(fake.calls).toHaveLength(2);
+      expect(fake.maxInFlight).toBe(1);
+    });
+
+    it('accepts another device if even exact gives it (no loop)', async () => {
+      const { fake, media } = await startRemembered();
+      fake.calls[0]?.grant({ video: 'videoinput-0' });
+      await flush();
+      await flush();
+
+      fake.calls[1]?.grant({ video: 'videoinput-0' });
+      await flush();
+      await flush();
+
+      expect(fake.calls).toHaveLength(2);
+      expect(media.getSnapshot().selected.camera).toBe('videoinput-0');
+    });
+
+    it('a remembered device that fails falls back to the default, no error', async () => {
+      const { fake, media } = await startRemembered();
+      fake.calls[0]?.grant({ video: 'videoinput-0' });
+      await flush();
+      await flush();
+
+      fake.calls[1]?.deny('NotReadableError');
+      await flush();
+      await flush();
+
+      expect(videoConstraint(fake, 2)).toBe(true);
+      fake.calls[2]?.grant();
+      await flush();
+      await flush();
+
+      expect(media.getSnapshot().errors.camera).toBeNull();
+      expect(media.getSnapshot().selected.camera).toBe('videoinput-0');
+      expect(fake.calls).toHaveLength(3);
+    });
+
+    it('a remembered device denied by permission keeps the error, no retry', async () => {
+      const { fake, media } = await startRemembered();
+      fake.calls[0]?.grant({ video: 'videoinput-0' });
+      await flush();
+      await flush();
+
+      fake.calls[1]?.deny('NotAllowedError');
+      await flush();
+      await flush();
+
+      expect(media.getSnapshot().errors.camera).toEqual({
+        kind: 'permission-denied',
+        target: 'camera',
+      });
+      expect(fake.calls).toHaveLength(2);
+    });
+  });
+
   describe('microphone mute (ADR 0007)', () => {
     it('muting keeps the same track with enabled = false, without getUserMedia', async () => {
       const { fake, media, first } = await startLive();

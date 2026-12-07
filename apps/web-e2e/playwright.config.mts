@@ -32,11 +32,12 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         launchOptions: {
-          // Fake camera (test pattern) and microphone (beep), and grant the
-          // permission prompt automatically.
+          // Two fake cameras (fake_device_0 and fake_device_1, test
+          // patterns), three fake microphones (beep), and the permission
+          // prompt granted automatically.
           args: [
             '--use-fake-ui-for-media-stream',
-            '--use-fake-device-for-media-stream',
+            '--use-fake-device-for-media-stream=device-count=2',
           ],
         },
       },

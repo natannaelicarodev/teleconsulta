@@ -1,19 +1,28 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import {
   createLocalMedia,
+  loadDevicePreference,
+  saveDevicePreference,
+  type DeviceSlot,
   type LocalMediaSnapshot,
   type MediaEnvironment,
 } from '@teleconsulta/media';
 
+type PreferenceStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
 export interface UseLocalMediaOptions {
   /** Fake media environment for tests. Read once, on mount. */
   env?: MediaEnvironment;
+  /** Where the device preference lives. Defaults to localStorage. */
+  storage?: PreferenceStorage;
 }
 
 export interface LocalMediaControls extends LocalMediaSnapshot {
   toggleCamera: () => void;
   toggleMicrophone: () => void;
   retry: () => void;
+  /** Switches device and remembers it (id and label) for the next visit. */
+  selectDevice: (slot: DeviceSlot, deviceId: string) => void;
 }
 
 /**
@@ -24,8 +33,11 @@ export interface LocalMediaControls extends LocalMediaSnapshot {
  */
 export function useLocalMedia({
   env,
+  storage,
 }: UseLocalMediaOptions = {}): LocalMediaControls {
-  const [media] = useState(() => createLocalMedia(env));
+  const [media] = useState(() =>
+    createLocalMedia(env, { preference: loadDevicePreference(storage) }),
+  );
 
   useEffect(() => {
     media.start();
@@ -41,5 +53,21 @@ export function useLocalMedia({
     toggleCamera: () => media.setCameraOn(!media.getSnapshot().cameraOn),
     toggleMicrophone: () => media.setMicOn(!media.getSnapshot().micOn),
     retry: () => media.retry(),
+    selectDevice: (slot, deviceId) => {
+      media.selectDevice(slot, deviceId);
+      // Only explicit choices are remembered, with the label as a backup
+      // for browsers that change device ids.
+      const devices = media.getSnapshot().devices;
+      const list =
+        slot === 'camera' ? devices?.videoInputs : devices?.audioInputs;
+      const label = list?.find((d) => d.deviceId === deviceId)?.label;
+      const previous = loadDevicePreference(storage);
+      saveDevicePreference(
+        slot === 'camera'
+          ? { ...previous, videoInputId: deviceId, videoInputLabel: label }
+          : { ...previous, audioInputId: deviceId, audioInputLabel: label },
+        storage,
+      );
+    },
   };
 }

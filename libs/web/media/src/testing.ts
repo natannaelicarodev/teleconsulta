@@ -7,8 +7,15 @@ export class FakeTrack extends EventTarget {
   enabled = true;
   stopCalls = 0;
 
-  constructor(readonly kind: 'audio' | 'video') {
+  constructor(
+    readonly kind: 'audio' | 'video',
+    readonly deviceId = '',
+  ) {
     super();
+  }
+
+  getSettings(): MediaTrackSettings {
+    return { deviceId: this.deviceId };
   }
 
   stop(): void {
@@ -67,8 +74,11 @@ export function flush(): Promise<void> {
 export interface FakeGetUserMediaCall {
   constraints: MediaStreamConstraints;
   settled: boolean;
-  /** Resolves with one fake track per requested kind. */
-  grant(): MediaStream;
+  /**
+   * Resolves with one fake track per requested kind. `devices` forces
+   * which device is delivered, like a browser that ignores an `ideal`.
+   */
+  grant(devices?: { video?: string; audio?: string }): MediaStream;
   /** Rejects with an error of this name (e.g. NotAllowedError). */
   deny(name: string): void;
 }
@@ -103,6 +113,27 @@ export function createFakeMediaEnv(options: FakeMediaEnvOptions = {}) {
       toJSON: () => ({}),
     }) as MediaDeviceInfo;
 
+  /**
+   * The device a grant uses: the requested deviceId (exact or ideal) if it
+   * exists, else the first one, like a browser with an unmet "ideal".
+   */
+  const pick = (
+    kind: MediaDeviceKind,
+    count: number,
+    constraint: boolean | MediaTrackConstraints,
+  ): string => {
+    const ids = Array.from({ length: count }, (_, i) => `${kind}-${i}`);
+    const wanted =
+      typeof constraint === 'object' &&
+      typeof constraint.deviceId === 'object' &&
+      !Array.isArray(constraint.deviceId)
+        ? (constraint.deviceId.exact ?? constraint.deviceId.ideal)
+        : undefined;
+    return typeof wanted === 'string' && ids.includes(wanted)
+      ? wanted
+      : (ids[0] ?? `${kind}-none`);
+  };
+
   const createStream = (tracks: MediaStreamTrack[]) =>
     fakeStream(...(tracks as unknown as FakeTrack[]));
 
@@ -113,10 +144,26 @@ export function createFakeMediaEnv(options: FakeMediaEnvOptions = {}) {
     const call: FakeGetUserMediaCall = {
       constraints: constraints ?? {},
       settled: false,
-      grant() {
+      grant(devices) {
         const tracks: FakeTrack[] = [];
-        if (call.constraints.video) tracks.push(new FakeTrack('video'));
-        if (call.constraints.audio) tracks.push(new FakeTrack('audio'));
+        if (call.constraints.video) {
+          tracks.push(
+            new FakeTrack(
+              'video',
+              devices?.video ??
+                pick('videoinput', cameras, call.constraints.video),
+            ),
+          );
+        }
+        if (call.constraints.audio) {
+          tracks.push(
+            new FakeTrack(
+              'audio',
+              devices?.audio ??
+                pick('audioinput', microphones, call.constraints.audio),
+            ),
+          );
+        }
         const stream = fakeStream(...tracks);
         call.settled = true;
         inFlight -= 1;

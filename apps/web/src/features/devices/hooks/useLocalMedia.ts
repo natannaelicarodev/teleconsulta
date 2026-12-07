@@ -7,6 +7,7 @@ import {
   type LocalMediaSnapshot,
   type MediaEnvironment,
 } from '@teleconsulta/media';
+import { useMediaEnvironment } from '@/features/devices/MediaEnvironmentProvider';
 
 type PreferenceStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -31,10 +32,12 @@ export interface LocalMediaControls extends LocalMediaSnapshot {
  * StrictMode's mount, unmount, mount runs start, stop, start on the same
  * object, which createLocalMedia supports.
  */
-export function useLocalMedia({
-  env,
-  storage,
-}: UseLocalMediaOptions = {}): LocalMediaControls {
+export function useLocalMedia(
+  options: UseLocalMediaOptions = {},
+): LocalMediaControls {
+  const provided = useMediaEnvironment();
+  const env = options.env ?? provided.media;
+  const storage = options.storage ?? provided.storage;
   const [media] = useState(() =>
     createLocalMedia(env, { preference: loadDevicePreference(storage) }),
   );

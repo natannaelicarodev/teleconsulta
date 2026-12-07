@@ -83,6 +83,11 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The container runs as root, but the workspace belongs to the runner's
+      # user. Without this, git refuses the repository ("dubious ownership"),
+      # so nx-set-shas and nx affected cannot read the history.
+      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc

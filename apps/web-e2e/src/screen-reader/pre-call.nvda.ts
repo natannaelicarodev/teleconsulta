@@ -1,6 +1,7 @@
 import {
   expect,
   expectSpoken,
+  openPreCallWithNvda,
   openPreCall,
   saveLog,
   spoken,
@@ -118,10 +119,7 @@ ${await nvda.lastSpokenPhrase()}`).toMatch(/Ative o microfone para testar/);
   test('D8: the device request is announced', async ({ page, nvda }) => {
     // Start on the home page so NVDA is already in the document when the
     // pre-call page mounts its status region.
-    await page.goto('/');
-    await nvda.navigateToWebContent();
-
-    await page.getByRole('link', { name: 'Testar câmera e microfone' }).click();
+    await openPreCallWithNvda(page, nvda);
 
     await expectSpoken(nvda, /Pedindo acesso aos dispositivos/);
   });

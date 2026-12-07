@@ -57,6 +57,24 @@ export async function openPreCall(page: Page, nvda: Nvda): Promise<void> {
 }
 
 /**
+ * Opens the pre-call page from the home page with NVDA itself (Tab to the
+ * link, Enter). Guidepup records speech only while one of its own commands
+ * runs, plus one second after the last phrase, and each new command cuts
+ * pending speech. A Playwright click would leave the announcements of the
+ * new page outside any capture; pressed through NVDA they fall into the
+ * capture of the Enter key.
+ */
+export async function openPreCallWithNvda(
+  page: Page,
+  nvda: Nvda,
+): Promise<void> {
+  await page.goto('/');
+  await nvda.navigateToWebContent();
+  await tabTo(nvda, /Testar câmera e microfone/);
+  await nvda.press('Enter');
+}
+
+/**
  * Saves the spoken phrase log as a test attachment and as JSON in
  * test-output/screen-reader/logs, which the workflow publishes as an
  * artifact and in the job summary.

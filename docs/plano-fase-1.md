@@ -143,19 +143,19 @@ São seis etapas, e cada uma termina com algo no ar. Uma etapa só está pronta 
 
 **Etapa 0 — Fundação (2 a 3 dias)**
 
-- [ ] Criar o workspace Nx com `apps/web`, `apps/signaling` e as três libs
-- [ ] Configurar ESLint, Prettier, Husky, lint-staged e commitlint (Conventional Commits)
-- [ ] CI no GitHub Actions: `nx affected` para lint, test e build
-- [ ] Deploy "olá mundo" do front e do servidor de sinalização
-- [ ] Escrever o primeiro ADR (por que WebRTC nativo)
+- [x] Criar o workspace Nx com `apps/web`, `apps/signaling` e as três libs
+- [x] Configurar ESLint, Prettier, Husky, lint-staged e commitlint (Conventional Commits)
+- [x] CI no GitHub Actions: `nx affected` para lint, test e build
+- [x] Deploy "olá mundo" do front e do servidor de sinalização
+- [x] Escrever o primeiro ADR (por que WebRTC nativo)
 
 **Etapa 1 — Pré-chamada (3 a 4 dias)**
 
-- [ ] Preview da câmera com `getUserMedia`
-- [ ] Lista e troca de câmera e microfone (`enumerateDevices`, evento `devicechange`)
-- [ ] Medidor de volume do microfone com Web Audio API
-- [ ] Telas para permissão negada, nenhum dispositivo e dispositivo em uso
-- [ ] Navegação por teclado e rótulos acessíveis em todos os controles
+- [x] Preview da câmera com `getUserMedia`
+- [x] Lista e troca de câmera e microfone (`enumerateDevices`, evento `devicechange`)
+- [x] Medidor de volume do microfone com Web Audio API
+- [x] Telas para permissão negada, nenhum dispositivo e dispositivo em uso
+- [x] Navegação por teclado e rótulos acessíveis em todos os controles
 
 **Etapa 2 — Sinalização e sala de espera (3 a 4 dias)**
 

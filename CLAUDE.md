@@ -123,6 +123,8 @@ Regras:
 - E2E com dois contextos do Playwright (médico e paciente) e Chromium com:
   `--use-fake-ui-for-media-stream --use-fake-device-for-media-stream`
 - Não use `waitForTimeout`; espere por estado visível na tela.
+- E2E também no Firefox (projetos `firefox*`, mídia falsa por `firefoxUserPrefs`) e reflow a 320 px. Cada projeto declara o `testMatch` dos próprios arquivos.
+- Leitor de tela em duas camadas (ADR 0008): o leitor virtual (`@guidepup/virtual-screen-reader`) roda no `nx test web` e bloqueia o merge; o NVDA real (`.github/workflows/screen-reader.yml`, `apps/web-e2e/src/screen-reader/*.nvda.ts`) não bloqueia e roda com a etiqueta `nvda` no PR, por Actions → Run workflow ou toda segunda na `main`. Nunca rode o NVDA na máquina local.
 
 ## Git
 

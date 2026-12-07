@@ -24,7 +24,14 @@ Plataforma de teleconsulta entre médico e paciente, com videochamada 1:1 feita 
 
 Toda a lógica de mídia fica em `libs/web/media`, sem React, e roda como um loop de reconciliação ([ADR 0006](docs/adr/0006-midia-local-por-reconciliacao.md)).
 
-**Testes:** unidade e componente (Vitest), E2E no Chromium com dispositivos falsos e axe em cada estado da tela (Playwright). O que só dá para conferir à mão (dispositivos reais, Firefox, Android e NVDA) está no [checklist de testes manuais da Etapa 1](docs/testes-manuais/etapa-1.md).
+**Testes:**
+
+- **Automatizados em todo PR:** unidade e componente (Vitest); E2E no **Chromium e no Firefox** com dispositivos falsos (Playwright), com axe em cada estado da tela e reflow a 320 px; e um **leitor de tela virtual** que confere o que é anunciado em cada controle e em cada aviso.
+- **NVDA real automatizado:** o mesmo roteiro, com o NVDA de verdade no Chrome de um runner Windows. Roda pelo workflow manual, pela etiqueta `nvda` no PR ou toda semana, sem bloquear o merge ([ADR 0008](docs/adr/0008-leitor-de-tela-em-duas-camadas.md)).
+- **Validação manual** no Chrome do Windows, com hardware real (webcam Logi C270 e microfone USB Fifine).
+- **Ainda não validados:** Safari no macOS e no iOS, e Chrome no Android.
+
+Detalhes e resultado de cada item no [checklist de testes da Etapa 1](docs/testes-manuais/etapa-1.md).
 
 ## Stack
 
@@ -90,10 +97,12 @@ Commits seguem o Conventional Commits, com escopo opcional, mas restrito: `web`,
 Todo PR e todo push na `main` rodam [`ci.yml`](.github/workflows/ci.yml):
 
 1. `nx format:check` e `nx affected -t lint test build typecheck`
-2. E2E com Playwright (Chromium). O relatório fica como artefato por 7 dias.
+2. E2E com Playwright (Chromium e Firefox). O relatório fica como artefato por 7 dias.
 3. Deploy do front no Cloudflare Pages, só se tudo passou: preview no PR, produção na `main`.
 
 O servidor faz deploy no Railway a cada push na `main`, depois que o CI passa (Wait for CI).
+
+Fora do CI obrigatório, [`screen-reader.yml`](.github/workflows/screen-reader.yml) roda o NVDA real num runner Windows: pela etiqueta `nvda` no PR, por Actions → Run workflow, ou toda segunda na `main`.
 
 Guias: [Cloudflare Pages](docs/deploy/cloudflare-pages.md) · [Railway](docs/deploy/railway.md)
 
@@ -106,6 +115,7 @@ Guias: [Cloudflare Pages](docs/deploy/cloudflare-pages.md) · [Railway](docs/dep
 - [ADR 0005: Deploy do Pages com `npx wrangler`, sem a wrangler-action](docs/adr/0005-deploy-pages-via-npx-wrangler.md)
 - [ADR 0006: Mídia local por loop de reconciliação](docs/adr/0006-midia-local-por-reconciliacao.md)
 - [ADR 0007: Microfone mudo por `track.enabled`, sem `stop()`](docs/adr/0007-microfone-mudo-por-track-enabled.md)
+- [ADR 0008: Leitor de tela testado em duas camadas](docs/adr/0008-leitor-de-tela-em-duas-camadas.md)
 
 ## Roadmap
 

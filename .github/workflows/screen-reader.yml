@@ -1,0 +1,63 @@
+name: Screen reader (NVDA)
+
+# Real NVDA on Windows, driven by @guidepup/playwright: section D of
+# docs/testes-manuais/etapa-1.md. Slow and dependent on a desktop session,
+# so it is NOT a pull_request check: run it by hand (Actions > Run
+# workflow, any branch) or let the weekly schedule run it on main. The
+# fast, blocking layer is the virtual screen reader in `nx test web`.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 6 * * 1' # Mondays 06:00 UTC
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nvda:
+    name: NVDA + Chrome (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # Installs NVDA with the Guidepup add-on that captures what it says.
+      - uses: guidepup/setup-action@acf1a64cc26292ebe0db6a28d1341bd1bae93c65 # v0.21.0
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install chromium
+
+      # The app is built and served inside this job (vite preview, started
+      # by the Playwright config): the exact commit, any branch, no deploy
+      # and no Cloudflare secrets needed.
+      - name: Run the NVDA scenarios
+        run: npx playwright test -c apps/web-e2e/playwright.screen-reader.config.mts
+        env:
+          NX_DAEMON: 'false'
+
+      - name: Write the spoken phrases to the job summary
+        if: ${{ !cancelled() }}
+        run: node .github/scripts/screen-reader-summary.mjs apps/web-e2e/test-output/screen-reader/logs >> "$env:GITHUB_STEP_SUMMARY"
+
+      - name: Upload spoken phrase logs and report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nvda-spoken-phrases
+          path: |
+            apps/web-e2e/test-output/screen-reader/logs/
+            apps/web-e2e/test-output/screen-reader/report/
+            apps/web-e2e/test-output/screen-reader/results/
+          retention-days: 30
+          if-no-files-found: warn

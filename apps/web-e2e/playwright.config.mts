@@ -28,7 +28,9 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      testIgnore: /media-denied|no-camera/,
+      // Real NVDA tests (*.nvda.ts) have their own config and never match
+      // the default *.spec.ts pattern.
+      testIgnore: /media-denied|no-camera|firefox/,
       use: {
         ...devices['Desktop Chrome'],
         launchOptions: {
@@ -45,7 +47,7 @@ export default defineConfig({
     {
       // Microphones but no camera: device-count applies to cameras only.
       name: 'chromium-no-camera',
-      testMatch: /no-camera/,
+      testMatch: /pre-call-no-camera\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
         launchOptions: {
@@ -60,7 +62,7 @@ export default defineConfig({
       // Separate browser: the permission prompt is answered "Block", so
       // getUserMedia rejects with a real NotAllowedError.
       name: 'chromium-media-denied',
-      testMatch: /media-denied/,
+      testMatch: /pre-call-media-denied\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
         launchOptions: {
@@ -68,6 +70,37 @@ export default defineConfig({
             '--use-fake-ui-for-media-stream=deny',
             '--use-fake-device-for-media-stream',
           ],
+        },
+      },
+    },
+    {
+      // Firefox fake media: one camera ("Default Video Device"), one
+      // microphone (a tone, without audio processing) and no prompt.
+      name: 'firefox',
+      testMatch: /(firefox|reflow)\.spec\.ts/,
+      use: {
+        ...devices['Desktop Firefox'],
+        launchOptions: {
+          firefoxUserPrefs: {
+            'media.navigator.streams.fake': true,
+            'media.navigator.permission.disabled': true,
+          },
+        },
+      },
+    },
+    {
+      // Camera and microphone blocked by default: a real NotAllowedError.
+      name: 'firefox-media-denied',
+      testMatch: /firefox-media-denied\.spec\.ts/,
+      use: {
+        ...devices['Desktop Firefox'],
+        launchOptions: {
+          firefoxUserPrefs: {
+            'media.navigator.streams.fake': true,
+            'media.navigator.permission.disabled': false,
+            'permissions.default.camera': 2,
+            'permissions.default.microphone': 2,
+          },
         },
       },
     },

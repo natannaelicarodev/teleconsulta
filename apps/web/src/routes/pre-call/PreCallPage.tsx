@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { CameraPreview } from '@/features/devices/components/CameraPreview';
 import { DeviceSelect } from '@/features/devices/components/DeviceSelect';
 import { MicCheckPanel } from '@/features/devices/components/MicCheckPanel';
-import { MediaErrorPanel } from '@/features/devices/components/MediaErrorPanel';
+import { MediaErrorList } from '@/features/devices/components/MediaErrorList';
 import { MediaToggles } from '@/features/devices/components/MediaToggles';
 import { useLocalMedia } from '@/features/devices/hooks/useLocalMedia';
 import { useMicCheck } from '@/features/devices/hooks/useMicCheck';
@@ -50,7 +50,8 @@ export function PreCallPage() {
         </p>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-[3fr_2fr]">
+      {/* minmax(0, …): a long device name must not widen the page (reflow). */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <CameraPreview
           stream={media.videoStream}
           placeholder={previewPlaceholder(media.missing.camera, media.cameraOn)}
@@ -106,9 +107,10 @@ export function PreCallPage() {
             {media.requesting && <p>Pedindo acesso aos dispositivos…</p>}
             {notice && <p>{notice}</p>}
           </div>
-          {distinctErrors(media.errors).map((error, index) => (
-            <MediaErrorPanel key={index} error={error} onRetry={media.retry} />
-          ))}
+          <MediaErrorList
+            errors={distinctErrors(media.errors)}
+            onRetry={media.retry}
+          />
         </div>
       </div>
 

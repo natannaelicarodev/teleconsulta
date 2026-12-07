@@ -12,10 +12,9 @@ export function MediaErrorPanel({ error, onRetry }: MediaErrorPanelProps) {
   const message = describeMediaError(error);
 
   return (
-    <div
-      role="alert"
-      className="flex flex-col gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4"
-    >
+    // No role of its own: it is rendered inside MediaErrorList's alert
+    // region, which already announces it.
+    <div className="flex flex-col gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4">
       <h2 className="font-semibold text-destructive">{message.title}</h2>
       <p>{message.description}</p>
       {message.showPermissionHelp && <PermissionHelp />}

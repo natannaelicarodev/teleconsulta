@@ -6,8 +6,13 @@ const eslintConfig = [
   ...baseConfig,
   {
     files: ['**/*.ts', '**/*.js'],
-    // Override or add rules here
-    rules: {},
+    rules: {
+      // Helpers in src/ that assert with expect().
+      'playwright/expect-expect': [
+        'error',
+        { assertFunctionNames: ['expectPlaying', 'expectNoA11yViolations'] },
+      ],
+    },
   },
 ];
 

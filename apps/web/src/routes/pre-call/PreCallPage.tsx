@@ -1,13 +1,35 @@
+import type { MediaError } from '@teleconsulta/media';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { CameraPreview } from '@/features/devices/components/CameraPreview';
 import { MediaErrorPanel } from '@/features/devices/components/MediaErrorPanel';
 import { MediaToggles } from '@/features/devices/components/MediaToggles';
 import { useLocalMedia } from '@/features/devices/hooks/useLocalMedia';
+import { describeMissingDevices } from '@/features/devices/media-error-messages';
+
+/** A failed request for both devices sets the same error in both. */
+function distinctErrors(errors: {
+  camera: MediaError | null;
+  microphone: MediaError | null;
+}): MediaError[] {
+  const list = [errors.camera, errors.microphone].filter(
+    (error): error is MediaError => error !== null,
+  );
+  return [...new Set(list)];
+}
+
+function previewPlaceholder(
+  missingCamera: boolean,
+  cameraOn: boolean,
+): string | null {
+  if (missingCamera) return 'Nenhuma câmera encontrada';
+  if (!cameraOn) return 'Câmera desligada';
+  return null;
+}
 
 export function PreCallPage() {
   const media = useLocalMedia();
-  const { state } = media;
+  const notice = describeMissingDevices(media.missing);
 
   return (
     <section className="flex flex-col gap-6">
@@ -21,24 +43,31 @@ export function PreCallPage() {
 
       <div className="grid gap-6 md:grid-cols-[3fr_2fr]">
         <CameraPreview
-          stream={state.status === 'live' ? state.stream : null}
-          cameraOn={media.cameraOn}
+          stream={media.videoStream}
+          placeholder={previewPlaceholder(media.missing.camera, media.cameraOn)}
         />
 
         <div className="flex flex-col gap-4">
           <MediaToggles
-            cameraOn={media.cameraOn}
-            micOn={media.micOn}
+            cameraOn={media.cameraOn && !media.missing.camera}
+            micOn={media.micOn && !media.missing.microphone}
+            cameraDisabled={media.missing.camera}
+            micDisabled={media.missing.microphone}
             onToggleCamera={media.toggleCamera}
             onToggleMicrophone={media.toggleMicrophone}
           />
-          <p role="status" className="text-muted-foreground">
-            {state.status === 'requesting' &&
-              'Pedindo acesso à câmera e ao microfone…'}
-          </p>
-          {state.status === 'error' && (
-            <MediaErrorPanel error={state.error} onRetry={media.retry} />
-          )}
+          {/* Always rendered: a live region must exist before its text
+              changes for screen readers to announce it. */}
+          <div
+            role="status"
+            className="flex flex-col gap-1 text-muted-foreground"
+          >
+            {media.requesting && <p>Pedindo acesso aos dispositivos…</p>}
+            {notice && <p>{notice}</p>}
+          </div>
+          {distinctErrors(media.errors).map((error, index) => (
+            <MediaErrorPanel key={index} error={error} onRetry={media.retry} />
+          ))}
         </div>
       </div>
 

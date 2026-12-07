@@ -86,6 +86,8 @@ export interface FakeGetUserMediaCall {
 export interface FakeMediaEnvOptions {
   cameras?: number;
   microphones?: number;
+  /** Audio outputs listed by enumerateDevices (default 0). */
+  outputs?: number;
   /** enumerateDevices rejects. */
   enumerateFails?: boolean;
   isSecureContext?: boolean;
@@ -194,6 +196,9 @@ export function createFakeMediaEnv(options: FakeMediaEnvOptions = {}) {
               ),
               ...Array.from({ length: microphones }, (_, i) =>
                 info('audioinput', i),
+              ),
+              ...Array.from({ length: options.outputs ?? 0 }, (_, i) =>
+                info('audiooutput', i),
               ),
             ]),
       addEventListener: (_type: 'devicechange', listener: () => void) =>

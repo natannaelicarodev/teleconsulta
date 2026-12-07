@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { MediaErrorPanel } from './MediaErrorPanel';
 
 describe('MediaErrorPanel', () => {
-  it('announces permission denied with help and retry', async () => {
+  it('shows permission denied with help and retry', async () => {
     const onRetry = vi.fn();
     render(
       <MediaErrorPanel
@@ -12,10 +12,11 @@ describe('MediaErrorPanel', () => {
       />,
     );
 
-    const alert = screen.getByRole('alert');
-    expect(alert.textContent).toContain(
-      'Acesso à câmera e ao microfone bloqueado',
-    );
+    expect(
+      screen.getByRole('heading', {
+        name: 'Acesso à câmera e ao microfone bloqueado',
+      }),
+    ).toBeTruthy();
     expect(
       screen.getByText('Como liberar a câmera e o microfone'),
     ).toBeTruthy();
@@ -47,7 +48,7 @@ describe('MediaErrorPanel', () => {
     (kind) => {
       render(<MediaErrorPanel error={{ kind }} onRetry={vi.fn()} />);
 
-      expect(screen.getByRole('alert')).toBeTruthy();
+      expect(screen.getByRole('heading')).toBeTruthy();
       expect(
         screen.queryByRole('button', { name: 'Tentar de novo' }),
       ).toBeNull();
@@ -55,13 +56,13 @@ describe('MediaErrorPanel', () => {
   );
 
   it('shows the error name for an unknown error', () => {
-    render(
+    const { container } = render(
       <MediaErrorPanel
         error={{ kind: 'unknown', name: 'AbortError', message: '' }}
         onRetry={vi.fn()}
       />,
     );
 
-    expect(screen.getByRole('alert').textContent).toContain('AbortError');
+    expect(container.textContent).toContain('AbortError');
   });
 });

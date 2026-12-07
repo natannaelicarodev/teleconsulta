@@ -14,6 +14,7 @@ import {
   type MediaDeviceSummary,
   type MediaEnvironment,
 } from '@teleconsulta/media';
+import { useMediaEnvironment } from '@/features/devices/MediaEnvironmentProvider';
 
 type PreferenceStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -61,15 +62,13 @@ export interface MicCheck {
  * lifetime to the screen: everything stops on unmount, when the
  * microphone is muted or lost, and restarts with a new microphone.
  */
-export function useMicCheck({
-  audioStream,
-  micOn,
-  outputs,
-  storage,
-  meterOptions,
-  outputSupported: forcedSupport,
-  env,
-}: UseMicCheckOptions): MicCheck {
+export function useMicCheck(options: UseMicCheckOptions): MicCheck {
+  const { audioStream, micOn, outputs } = options;
+  const provided = useMediaEnvironment();
+  const storage = options.storage ?? provided.storage;
+  const meterOptions = options.meterOptions ?? provided.meterOptions;
+  const forcedSupport = options.outputSupported ?? provided.outputSupported;
+  const env = options.env ?? provided.media;
   const visualRef = useRef<HTMLDivElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const meterRef = useRef<AudioLevelMeter | null>(null);

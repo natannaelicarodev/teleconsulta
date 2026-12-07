@@ -32,7 +32,7 @@ test.describe('pre-call page', () => {
         pressed: true,
       }),
     ).toBeVisible();
-    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('alert')).toBeEmpty();
   });
 
   test('turns the camera off and on from the keyboard', async ({ page }) => {

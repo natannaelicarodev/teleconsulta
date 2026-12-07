@@ -16,7 +16,7 @@ test.describe('pre-call page without a camera', () => {
           'Nenhuma câmera encontrada — você pode seguir só com o microfone.',
       }),
     ).toBeVisible();
-    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(page.getByRole('alert')).toBeEmpty();
     await expect(
       page.getByRole('button', { name: 'Câmera', pressed: false }),
     ).toBeDisabled();

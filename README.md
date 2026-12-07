@@ -7,9 +7,31 @@ Plataforma de teleconsulta entre médico e paciente, com videochamada 1:1 feita 
 
 **Demo:** https://teleconsulta-8cv.pages.dev · **Sinalização:** https://signaling-production-ea1c8c28.up.railway.app/health (no plano gratuito o servidor dorme quando fica ocioso; a primeira requisição pode levar alguns segundos)
 
-> **Status:** Etapa 0 (fundação). O front mostra "Teleconsulta — em construção" e o servidor de sinalização responde `GET /health`.
+> **Status:** Etapa 1 (pré-chamada) concluída. A próxima é a Etapa 2: sinalização e sala de espera.
 
 > **Dados e LGPD:** só dados fictícios. Nada é gravado. Vídeo, áudio e chat vão direto entre os navegadores; o servidor nunca recebe mídia.
+
+## O que já funciona
+
+**Pré-chamada** ([/pre-chamada](https://teleconsulta-8cv.pages.dev/pre-chamada)):
+
+- Preview da câmera. Câmera e microfone ligam e desligam de forma independente. Mutar o microfone não reinicia o vídeo ([ADR 0007](docs/adr/0007-microfone-mudo-por-track-enabled.md)).
+- Escolha de câmera, microfone e saída de áudio (a saída só onde o navegador suporta `setSinkId`). A escolha fica salva no navegador e é recuperada pelo id ou, se o id mudar, pelo nome do dispositivo.
+- Medidor de volume do microfone (Web Audio API). Se o navegador suspender o áudio até o primeiro clique, aparece o botão "Ativar medidor de áudio".
+- "Testar microfone": você ouve a própria voz ao vivo, sem gravação e sem o cancelamento de eco, que cortaria a voz.
+- Telas para permissão negada, dispositivo ausente, dispositivo em uso e dispositivo desconectado no meio do uso.
+- Teclado e leitor de tela: rótulos acessíveis, `aria-pressed` nos botões de alternância e anúncios com `aria-live`.
+
+Toda a lógica de mídia fica em `libs/web/media`, sem React, e roda como um loop de reconciliação ([ADR 0006](docs/adr/0006-midia-local-por-reconciliacao.md)).
+
+**Testes:**
+
+- **Automatizados em todo PR:** unidade e componente (Vitest); E2E no **Chromium e no Firefox** com dispositivos falsos (Playwright), com axe em cada estado da tela e reflow a 320 px; e um **leitor de tela virtual** que confere o que é anunciado em cada controle e em cada aviso.
+- **NVDA real automatizado:** o mesmo roteiro, com o NVDA de verdade no Chrome de um runner Windows. Roda pelo workflow manual, pela etiqueta `nvda` no PR ou toda semana, sem bloquear o merge ([ADR 0008](docs/adr/0008-leitor-de-tela-em-duas-camadas.md)).
+- **Validação manual** no Chrome do Windows, com hardware real (webcam Logi C270 e microfone USB Fifine).
+- **Ainda não validados:** Safari no macOS e no iOS, e Chrome no Android.
+
+Detalhes e resultado de cada item no [checklist de testes da Etapa 1](docs/testes-manuais/etapa-1.md).
 
 ## Stack
 
@@ -75,10 +97,12 @@ Commits seguem o Conventional Commits, com escopo opcional, mas restrito: `web`,
 Todo PR e todo push na `main` rodam [`ci.yml`](.github/workflows/ci.yml):
 
 1. `nx format:check` e `nx affected -t lint test build typecheck`
-2. E2E com Playwright (Chromium). O relatório fica como artefato por 7 dias.
+2. E2E com Playwright (Chromium e Firefox). O relatório fica como artefato por 7 dias.
 3. Deploy do front no Cloudflare Pages, só se tudo passou: preview no PR, produção na `main`.
 
 O servidor faz deploy no Railway a cada push na `main`, depois que o CI passa (Wait for CI).
+
+Fora do CI obrigatório, [`screen-reader.yml`](.github/workflows/screen-reader.yml) roda o NVDA real num runner Windows: pela etiqueta `nvda` no PR, por Actions → Run workflow, ou toda segunda na `main`.
 
 Guias: [Cloudflare Pages](docs/deploy/cloudflare-pages.md) · [Railway](docs/deploy/railway.md)
 
@@ -91,13 +115,14 @@ Guias: [Cloudflare Pages](docs/deploy/cloudflare-pages.md) · [Railway](docs/dep
 - [ADR 0005: Deploy do Pages com `npx wrangler`, sem a wrangler-action](docs/adr/0005-deploy-pages-via-npx-wrangler.md)
 - [ADR 0006: Mídia local por loop de reconciliação](docs/adr/0006-midia-local-por-reconciliacao.md)
 - [ADR 0007: Microfone mudo por `track.enabled`, sem `stop()`](docs/adr/0007-microfone-mudo-por-track-enabled.md)
+- [ADR 0008: Leitor de tela testado em duas camadas](docs/adr/0008-leitor-de-tela-em-duas-camadas.md)
 
 ## Roadmap
 
 Fase 1, videochamada 1:1 ([plano completo](docs/plano-fase-1.md)):
 
 - [x] Etapa 0: fundação (monorepo, qualidade, CI, deploy preparado, ADRs)
-- [ ] Etapa 1: pré-chamada (preview da câmera, escolha de dispositivos, medidor de volume)
+- [x] Etapa 1: pré-chamada (preview da câmera, escolha de dispositivos, medidor de volume, teste de microfone)
 - [ ] Etapa 2: sinalização e sala de espera
 - [ ] Etapa 3: chamada 1:1 (perfect negotiation, XState, TURN)
 - [ ] Etapa 4: robustez (qualidade da conexão, reconexão, compartilhar tela, chat)

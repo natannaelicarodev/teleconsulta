@@ -78,6 +78,11 @@ jobs:
       image: ${{ needs.playwright-image.outputs.image }}
       # Chromium uses shared memory; the default 64 MB can crash it.
       options: --ipc=host
+    # Firefox refuses to start as root when $HOME (/github/home) belongs to
+    # another user (pwuser in the image); Playwright's documented workaround.
+    # Job-wide, so git, npm and the browsers share one home directory.
+    env:
+      HOME: /root
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

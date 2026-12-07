@@ -15,6 +15,7 @@ const eslintConfig = [
             'expectPlaying',
             'expectNoA11yViolations',
             'expectMeterMoving',
+            'expectSpoken',
           ],
         },
       ],

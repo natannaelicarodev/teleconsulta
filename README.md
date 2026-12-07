@@ -1,9 +1,11 @@
 # Teleconsulta
 
 [![CI](https://github.com/natannaelicarodev/teleconsulta/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/natannaelicarodev/teleconsulta/actions/workflows/ci.yml)
-<!-- TODO: badges de deploy (Cloudflare Pages e Railway) quando os serviços estiverem no ar. -->
+[![Deploy (Cloudflare Pages)](https://img.shields.io/website?url=https%3A%2F%2Fteleconsulta-8cv.pages.dev&label=deploy&up_message=online&down_message=offline)](https://teleconsulta-8cv.pages.dev)
 
 Plataforma de teleconsulta entre médico e paciente, com videochamada 1:1 feita com **WebRTC nativo**, sem SDK de vídeo pronto. É um projeto de portfólio.
+
+**Demo:** https://teleconsulta-8cv.pages.dev · **Sinalização:** https://signaling-production-ea1c8c28.up.railway.app/health (no plano gratuito o servidor dorme quando fica ocioso; a primeira requisição pode levar alguns segundos)
 
 > **Status:** Etapa 0 (fundação). O front mostra "Teleconsulta — em construção" e o servidor de sinalização responde `GET /health`.
 
@@ -85,6 +87,7 @@ Guias: [Cloudflare Pages](docs/deploy/cloudflare-pages.md) · [Railway](docs/dep
 - [ADR 0002: TypeScript 6.0, não 7](docs/adr/0002-typescript-6.md)
 - [ADR 0003: ESLint 10 com override para jsx-a11y e eslint-plugin-react](docs/adr/0003-eslint-10-com-override-jsx-a11y.md)
 - [ADR 0004: Infraestrutura do Railway como código](docs/adr/0004-railway-iac.md)
+- [ADR 0005: Deploy do Pages com `npx wrangler`, sem a wrangler-action](docs/adr/0005-deploy-pages-via-npx-wrangler.md)
 
 ## Roadmap
 

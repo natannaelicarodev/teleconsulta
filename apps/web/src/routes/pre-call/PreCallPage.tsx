@@ -2,6 +2,7 @@ import type { MediaError } from '@teleconsulta/media';
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { CameraPreview } from '@/features/devices/components/CameraPreview';
+import { DeviceSelect } from '@/features/devices/components/DeviceSelect';
 import { MediaErrorPanel } from '@/features/devices/components/MediaErrorPanel';
 import { MediaToggles } from '@/features/devices/components/MediaToggles';
 import { useLocalMedia } from '@/features/devices/hooks/useLocalMedia';
@@ -56,6 +57,31 @@ export function PreCallPage() {
             onToggleCamera={media.toggleCamera}
             onToggleMicrophone={media.toggleMicrophone}
           />
+          {media.devices?.hasLabels && (
+            <div className="flex flex-col gap-3">
+              {media.devices.videoInputs.length > 0 && (
+                <DeviceSelect
+                  id="camera-device"
+                  label="Câmera em uso"
+                  fallbackName="Câmera"
+                  devices={media.devices.videoInputs}
+                  value={media.selected.camera}
+                  disabled={!media.cameraOn}
+                  onChange={(id) => media.selectDevice('camera', id)}
+                />
+              )}
+              {media.devices.audioInputs.length > 0 && (
+                <DeviceSelect
+                  id="microphone-device"
+                  label="Microfone em uso"
+                  fallbackName="Microfone"
+                  devices={media.devices.audioInputs}
+                  value={media.selected.microphone}
+                  onChange={(id) => media.selectDevice('microphone', id)}
+                />
+              )}
+            </div>
+          )}
           {/* Always rendered: a live region must exist before its text
               changes for screen readers to announce it. */}
           <div

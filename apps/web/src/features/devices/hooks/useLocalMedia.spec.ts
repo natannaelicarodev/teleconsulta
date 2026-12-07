@@ -5,7 +5,17 @@ import {
   flush,
   tracksOf,
 } from '@teleconsulta/media/testing';
+import { DEVICE_PREFERENCE_KEY } from '@teleconsulta/media';
 import { useLocalMedia } from './useLocalMedia';
+
+function memoryStorage(initial: Record<string, string> = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+    data,
+  };
+}
 
 async function settle() {
   await act(async () => {
@@ -85,5 +95,38 @@ describe('useLocalMedia', () => {
 
     act(() => result.current.toggleMicrophone());
     expect(result.current.micOn).toBe(false);
+  });
+
+  it('remembers an explicit choice with its label', async () => {
+    const fake = createFakeMediaEnv({ cameras: 2 });
+    const storage = memoryStorage();
+    const { result } = renderHook(() =>
+      useLocalMedia({ env: fake.env, storage }),
+    );
+    await settle();
+    fake.calls[0]?.grant();
+    await settle();
+
+    act(() => result.current.selectDevice('camera', 'videoinput-1'));
+
+    expect(JSON.parse(storage.data.get(DEVICE_PREFERENCE_KEY) ?? '{}')).toEqual(
+      {
+        videoInputId: 'videoinput-1',
+        videoInputLabel: 'videoinput 1',
+      },
+    );
+  });
+
+  it('asks for the remembered device on the next visit', async () => {
+    const fake = createFakeMediaEnv({ cameras: 2 });
+    const storage = memoryStorage({
+      [DEVICE_PREFERENCE_KEY]: JSON.stringify({ videoInputId: 'videoinput-1' }),
+    });
+    renderHook(() => useLocalMedia({ env: fake.env, storage }));
+    await settle();
+
+    expect(fake.calls[0]?.constraints.video).toEqual({
+      deviceId: { ideal: 'videoinput-1' },
+    });
   });
 });

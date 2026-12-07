@@ -34,6 +34,7 @@ apps/
   signaling/            Fastify: sala de espera, repasse de SDP/ICE, /health
 libs/
   shared/contracts/     contratos dos eventos (front e servidor)
+  web/media/            dispositivos, getUserMedia, erros de mídia, nível de áudio (sem React)
   web/webrtc/           RTCPeerConnection, perfect negotiation (sem React)
   web/call-machine/     máquina de estados da chamada
 .railway/               infraestrutura do Railway como código
@@ -43,7 +44,7 @@ docs/                   plano, ADRs e guias de deploy
 As regras de dependência entre projetos são garantidas no lint, com tags do Nx e `@nx/enforce-module-boundaries`:
 
 - O app web não importa `libs/web/webrtc` e não usa `RTCPeerConnection`. Ele fala com `call-machine`.
-- `webrtc`, `call-machine` e `contracts` não importam React.
+- `media`, `webrtc`, `call-machine` e `contracts` não importam React.
 - O servidor só importa `scope:shared`.
 
 ## Como rodar localmente
@@ -67,7 +68,7 @@ npx nx format:check --all                      # formatação
 npx nx graph                                   # grafo de dependências
 ```
 
-Commits seguem o Conventional Commits, com escopo opcional, mas restrito: `web`, `web-e2e`, `signaling`, `contracts`, `webrtc`, `call-machine`, `ci`, `deps`, `docs`, `repo`. Exemplo: `feat(web): add device picker`.
+Commits seguem o Conventional Commits, com escopo opcional, mas restrito: `web`, `web-e2e`, `signaling`, `contracts`, `webrtc`, `media`, `call-machine`, `ci`, `deps`, `docs`, `repo`. Exemplo: `feat(web): add device picker`.
 
 ## CI/CD
 

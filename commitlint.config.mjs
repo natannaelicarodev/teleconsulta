@@ -12,6 +12,7 @@ export default {
         'signaling',
         'contracts',
         'webrtc',
+        'media',
         'call-machine',
         'ci',
         'deps',

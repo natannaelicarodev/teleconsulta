@@ -54,6 +54,7 @@ apps/web            → telas e componentes React; NÃO contém lógica de WebRT
 apps/signaling      → salas, sala de espera, repasse de SDP/ICE, GET /ice-servers
 apps/web-e2e        → Playwright
 libs/shared/contracts   → schemas Zod + tipos dos eventos
+libs/web/media          → lógica pura de mídia: dispositivos, getUserMedia, erros tipados, nível de áudio (sem React)
 libs/web/webrtc         → RTCPeerConnection, perfect negotiation, getStats (sem React)
 libs/web/call-machine   → máquina de estados XState da chamada
 .railway/               → projeto Nx infra-railway: infraestrutura do Railway (IaC)
@@ -63,13 +64,14 @@ docs/adr/               → registros de decisões técnicas
 Tags do Nx (garantidas por `@nx/enforce-module-boundaries` no `eslint.config.mjs` da raiz):
 
 - `scope:web` → `scope:web`, `scope:shared` · `scope:signaling` → `scope:shared` · `scope:shared` → `scope:shared` · `scope:infra` → nada do workspace
-- `type:app` → `type:state`, `type:contracts` · `type:state` → `type:webrtc`, `type:contracts` · `type:webrtc` → `type:contracts`
-- `type:webrtc`, `type:state` e `type:contracts` não importam React.
+- `type:app` → `type:state`, `type:media`, `type:contracts` · `type:state` → `type:webrtc`, `type:media`, `type:contracts` · `type:media` → `type:contracts` · `type:webrtc` → `type:contracts`
+- `type:media`, `type:webrtc`, `type:state` e `type:contracts` não importam React.
 - Projeto novo precisa de tags de scope e type; regra nova de fronteira se prova com um import proibido no lint.
 
 Regras:
 
-- `libs/web/webrtc` não importa React nem nada de `apps/`.
+- `libs/web/webrtc` e `libs/web/media` não importam React nem nada de `apps/`.
+- Lógica de mídia (dispositivos, streams, erros, nível de áudio) fica em `libs/web/media`; os hooks em `apps/web/src/features/devices` só a usam. Erros de mídia são um tipo discriminado, não strings.
 - Componentes não chamam `RTCPeerConnection` diretamente; falam com a máquina de estados. O lint bloqueia `apps/web` de importar `@teleconsulta/webrtc` e de usar o global `RTCPeerConnection`. Tipos de WebRTC que a UI precisar são reexportados por `call-machine`.
 - Todo evento de Socket.IO tem schema em `libs/shared/contracts` e é validado com Zod nos dois lados.
 - O servidor nunca recebe mídia. Vídeo, áudio e chat (RTCDataChannel) vão direto entre os navegadores.
@@ -124,7 +126,7 @@ Regras:
 ## Git
 
 - A partir da Etapa 1: uma tarefa por branch (`feat/<descricao-curta>` ou `fix/<descricao-curta>`), PR para a `main` e merge só com o CI verde. Nada direto na `main`.
-- Conventional Commits com escopo opcional da lista do `commitlint.config.mjs`: `web`, `web-e2e`, `signaling`, `contracts`, `webrtc`, `call-machine`, `ci`, `deps`, `docs`, `repo`. Ex.: `feat(web): add screen sharing`.
+- Conventional Commits com escopo opcional da lista do `commitlint.config.mjs`: `web`, `web-e2e`, `signaling`, `contracts`, `webrtc`, `media`, `call-machine`, `ci`, `deps`, `docs`, `repo`. Ex.: `feat(web): add screen sharing`.
 - O título do PR vira o commit do squash e é validado pelo commitlint no CI (check `Conventional Commits title`).
 - Actions do GitHub fixadas por SHA com comentário da versão; o Dependabot (só `github-actions`, mensal) atualiza.
 - Commits pequenos. Não faça commit nem push sem eu pedir. Não pule hooks (`--no-verify`).

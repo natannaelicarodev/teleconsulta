@@ -87,6 +87,7 @@ Guias: [Cloudflare Pages](docs/deploy/cloudflare-pages.md) · [Railway](docs/dep
 - [ADR 0002: TypeScript 6.0, não 7](docs/adr/0002-typescript-6.md)
 - [ADR 0003: ESLint 10 com override para jsx-a11y e eslint-plugin-react](docs/adr/0003-eslint-10-com-override-jsx-a11y.md)
 - [ADR 0004: Infraestrutura do Railway como código](docs/adr/0004-railway-iac.md)
+- [ADR 0005: Deploy do Pages com `npx wrangler`, sem a wrangler-action](docs/adr/0005-deploy-pages-via-npx-wrangler.md)
 
 ## Roadmap
 

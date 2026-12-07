@@ -58,3 +58,6 @@ playwright-report
 vite.config.*.timestamp*
 vitest.config.*.timestamp*
 .vitest
+
+# Wrangler (Cloudflare) local state
+.wrangler

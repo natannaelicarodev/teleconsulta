@@ -100,18 +100,18 @@ jobs:
 
   # Direct Upload to Cloudflare Pages, only after every check passed.
   # main => production; any other branch => preview URL for the PR.
+  # wrangler runs through npx (pinned version, npm cache) instead of
+  # cloudflare/wrangler-action, which ran "npm i wrangler" in the repo root and
+  # changed package.json/package-lock.json (ADR 0005).
   deploy-web:
     name: Deploy web (Cloudflare Pages)
     needs: [main, e2e, deploy-gate]
     if: ${{ needs.deploy-gate.outputs.cloudflare == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    permissions:
-      contents: read
-      # Lets wrangler-action create a GitHub Deployment with the preview URL.
-      deployments: write
     env:
       CLOUDFLARE_PAGES_PROJECT: teleconsulta
+      WRANGLER_VERSION: 4.171.1
     steps:
       - uses: actions/checkout@v7
 
@@ -124,13 +124,40 @@ jobs:
 
       - run: npx nx build web
 
-      - uses: cloudflare/wrangler-action@v4
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
-          wranglerVersion: '4.171.1'
-          command: >-
-            pages deploy apps/web/dist
-            --project-name=${{ env.CLOUDFLARE_PAGES_PROJECT }}
-            --branch=${{ github.head_ref || github.ref_name }}
+      - name: Fail if the working tree is dirty (before deploy)
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::Files changed after npm ci + build. Commit them or add them to .gitignore:"
+            git status --porcelain
+            exit 1
+          fi
+
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Structured (ND-JSON) output, outside the repo; read by the next step.
+          WRANGLER_OUTPUT_FILE_DIRECTORY: ${{ runner.temp }}/wrangler-output
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          # On PRs github.sha is the temporary merge commit; use the PR head.
+          COMMIT_HASH: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Passed through env, never interpolated into the script (injection).
+          COMMIT_MESSAGE: ${{ github.event.pull_request.title || github.event.head_commit.message }}
+        run: |
+          commit_title="$(printf '%s\n' "${COMMIT_MESSAGE}" | head -n 1)"
+          npx --yes "wrangler@${WRANGLER_VERSION}" pages deploy apps/web/dist \
+            --project-name="${CLOUDFLARE_PAGES_PROJECT}" \
+            --branch="${BRANCH}" \
+            --commit-hash="${COMMIT_HASH}" \
+            --commit-message="${commit_title}"
+
+      - name: Write deploy URL to job summary
+        run: node .github/scripts/pages-deploy-summary.mjs "${RUNNER_TEMP}/wrangler-output"
+
+      - name: Fail if the working tree is dirty (after deploy)
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then
+            echo "::error::The deploy step changed files in the repository:"
+            git status --porcelain
+            exit 1
+          fi

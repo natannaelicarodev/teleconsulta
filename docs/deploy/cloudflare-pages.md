@@ -8,6 +8,9 @@ Como funciona ([`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)):
 - Push na `main` vai para `--branch=main`, que é a branch de produção: deploy de produção.
 - Um PR vai para `--branch=<branch-do-pr>`: deploy de preview, com URL própria.
 - Sem os segredos `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`, o job `deploy-gate` avisa e o `deploy-web` é pulado. O CI continua verde. Em PR vindo de fork, os segredos não ficam disponíveis, então o deploy também é pulado.
+- O wrangler roda com `npx --yes wrangler@4.171.1`, sem a `cloudflare/wrangler-action` e sem entrar no `package.json` ([ADR 0005](../adr/0005-deploy-pages-via-npx-wrangler.md)). O deploy leva `--commit-hash` e `--commit-message` do commit (em PR, o head do PR e o título).
+- A URL do deploy aparece no **summary** do job (`Production:` ou `Preview:`), lida da saída estruturada do wrangler por `.github/scripts/pages-deploy-summary.mjs`.
+- Antes e depois do deploy, o job falha se `git status --porcelain` não estiver vazio. Assim o problema de arquivo alterado no runner não volta sem ninguém ver.
 - O projeto não tem `404.html`, então o Pages serve `index.html` para rotas desconhecidas (SPA). Não precisa de `_redirects`.
 
 ## Passo a passo (uma vez)

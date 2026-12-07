@@ -33,6 +33,20 @@ const eslintConfig = [
       'react-hooks/exhaustive-deps': 'error',
     },
   },
+  {
+    // Components talk to the call state machine, never to WebRTC directly.
+    files: ['**/*.ts', '**/*.tsx'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        {
+          name: 'RTCPeerConnection',
+          message:
+            'Use @teleconsulta/call-machine; WebRTC lives in libs/web/webrtc.',
+        },
+      ],
+    },
+  },
 ];
 
 export default eslintConfig;

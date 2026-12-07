@@ -11,6 +11,15 @@
     },
     {
       "path": "./apps/signaling"
+    },
+    {
+      "path": "./libs/shared/contracts"
+    },
+    {
+      "path": "./libs/web/webrtc"
+    },
+    {
+      "path": "./libs/web/call-machine"
     }
   ],
   "compilerOptions": {}

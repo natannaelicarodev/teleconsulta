@@ -17,6 +17,7 @@ const expectedRules = [
   'react-hooks/rules-of-hooks',
   'react-hooks/exhaustive-deps',
   'react/jsx-key',
+  'no-restricted-globals',
 ];
 
 const eslint = new ESLint({ cwd: projectRoot, ignore: false });

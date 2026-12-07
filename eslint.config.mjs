@@ -1,5 +1,8 @@
 import nx from '@nx/eslint-plugin';
 
+// Libraries that must stay framework-agnostic (no React).
+const reactPackages = ['react', 'react-dom', 'react/*', 'react-dom/*'];
+
 const eslintConfig = [
   ...nx.configs['flat/base'],
   ...nx.configs['flat/typescript'],
@@ -21,10 +24,45 @@ const eslintConfig = [
         {
           enforceBuildableLibDependency: true,
           allow: ['^.*/eslint(\\.base)?\\.config\\.[cm]?[jt]s$'],
+          // Architecture rules from CLAUDE.md. Every constraint whose
+          // sourceTag matches a project must pass.
           depConstraints: [
+            // scope: which side of the system a project lives on.
             {
-              sourceTag: '*',
-              onlyDependOnLibsWithTags: ['*'],
+              sourceTag: 'scope:web',
+              onlyDependOnLibsWithTags: ['scope:web', 'scope:shared'],
+            },
+            {
+              sourceTag: 'scope:signaling',
+              onlyDependOnLibsWithTags: ['scope:shared'],
+            },
+            {
+              sourceTag: 'scope:shared',
+              onlyDependOnLibsWithTags: ['scope:shared'],
+            },
+            // type: layers. Apps talk to the state machine, never to webrtc.
+            {
+              sourceTag: 'type:app',
+              onlyDependOnLibsWithTags: ['type:state', 'type:contracts'],
+            },
+            {
+              sourceTag: 'type:e2e',
+              onlyDependOnLibsWithTags: ['type:contracts'],
+            },
+            {
+              sourceTag: 'type:state',
+              onlyDependOnLibsWithTags: ['type:webrtc', 'type:contracts'],
+              bannedExternalImports: reactPackages,
+            },
+            {
+              sourceTag: 'type:webrtc',
+              onlyDependOnLibsWithTags: ['type:contracts'],
+              bannedExternalImports: reactPackages,
+            },
+            {
+              sourceTag: 'type:contracts',
+              onlyDependOnLibsWithTags: ['type:contracts'],
+              bannedExternalImports: reactPackages,
             },
           ],
         },

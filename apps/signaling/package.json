@@ -84,9 +84,14 @@
           "signal": true
         }
       }
-    }
+    },
+    "tags": [
+      "scope:signaling",
+      "type:app"
+    ]
   },
   "dependencies": {
+    "@teleconsulta/contracts": "*",
     "fastify": "5.12.8"
   }
 }

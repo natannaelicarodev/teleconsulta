@@ -30,6 +30,10 @@
           "lint-rules"
         ]
       }
-    }
+    },
+    "tags": [
+      "scope:web",
+      "type:app"
+    ]
   }
 }

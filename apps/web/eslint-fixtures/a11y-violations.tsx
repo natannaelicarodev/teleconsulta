@@ -14,6 +14,10 @@ export function Violations({
     useState(0);
   }
 
+  // no-restricted-globals (components must not touch WebRTC directly)
+  const peer = new RTCPeerConnection();
+  peer.close();
+
   const [count] = useState(0);
   useEffect(() => {
     // react-hooks/exhaustive-deps

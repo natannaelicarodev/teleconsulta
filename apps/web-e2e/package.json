@@ -6,6 +6,10 @@
     "name": "web-e2e",
     "implicitDependencies": [
       "web"
+    ],
+    "tags": [
+      "scope:web",
+      "type:e2e"
     ]
   }
 }

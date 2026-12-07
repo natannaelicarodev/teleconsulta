@@ -41,8 +41,17 @@ jobs:
 
       - run: npm ci
 
-      # Installs NVDA with the Guidepup add-on that captures what it says.
+      # Prepares the Windows session for screen reader automation.
       - uses: guidepup/setup-action@acf1a64cc26292ebe0db6a28d1341bd1bae93c65 # v0.21.0
+
+      # @guidepup/guidepup >= 0.41 starts its own NVDA build (with the add-on
+      # that captures what NVDA says) from the Guidepup cache, at the version
+      # its manifest names; setup-action does not install it there, so the
+      # tests fail with "NVDA is not installed". This CLI reads the project's
+      # @guidepup/guidepup manifest and checks the download's sha256. Pinned
+      # here and never a project dependency: it runs only on this runner.
+      - name: Install the NVDA build Guidepup expects
+        run: npx --yes @guidepup/setup@0.30.0 install nvda
 
       - name: Install Chromium for Playwright
         run: npx playwright install chromium

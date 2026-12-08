@@ -3,7 +3,7 @@
  * Applied manually: `railway config plan` then `railway config apply`.
  * Railway does not read this file during deploys. See docs/deploy/railway.md.
  */
-import { defineRailway, github, project, service } from 'railway/iac';
+import { defineRailway, github, preserve, project, service } from 'railway/iac';
 
 const GITHUB_REPO = 'natannaelicarodev/teleconsulta';
 
@@ -50,6 +50,12 @@ export default defineRailway(() => {
       // production and the Pages previews (one label, e.g. the branch name).
       ALLOWED_ORIGINS:
         'https://teleconsulta-8cv.pages.dev,https://*.teleconsulta-8cv.pages.dev',
+      // Cloudflare Realtime TURN key (ADR 0011). Secrets: the values are set
+      // by hand in the Railway dashboard and never live in this repository;
+      // preserve() keeps whatever Railway holds (the plan shows no value).
+      // Without them the server refuses to start in production.
+      CLOUDFLARE_TURN_KEY_ID: preserve(),
+      CLOUDFLARE_TURN_API_TOKEN: preserve(),
     },
   });
 

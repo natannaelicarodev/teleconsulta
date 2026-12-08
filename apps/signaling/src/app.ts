@@ -13,6 +13,9 @@ import {
 } from './allowed-origins';
 import { consultationRoutes } from './http/consultations';
 import { healthRoutes } from './http/health';
+import type { TurnProvider } from './ice/cloudflare-turn';
+import { CredentialLimits } from './ice/credential-limits';
+import { iceServersRoutes } from './ice/ice-servers-route';
 import {
   ConsultationStore,
   systemClock,
@@ -31,6 +34,12 @@ export interface BuildAppOptions {
   /** Defaults to the local front ends (DEV_ALLOWED_ORIGINS). */
   isAllowedOrigin?: OriginMatcher;
   clock?: Clock;
+  /** TURN credentials provider; null or absent means no TURN (local, CI). */
+  turn?: TurnProvider | null;
+  /** Tests pass a store to set up consultations directly. */
+  store?: ConsultationStore;
+  /** Tests pass smaller limits. */
+  credentialLimits?: CredentialLimits;
 }
 
 /**
@@ -42,7 +51,8 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const isAllowedOrigin =
     options.isAllowedOrigin ??
     parseAllowedOrigins(DEV_ALLOWED_ORIGINS, { production: false });
-  const store = new ConsultationStore(options.clock ?? systemClock);
+  const clock = options.clock ?? systemClock;
+  const store = options.store ?? new ConsultationStore(clock);
 
   // Requests without an Origin header (curl, Railway's healthcheck) are not
   // browser cross-origin requests: CORS does not apply to them.
@@ -54,6 +64,11 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   });
   app.register(healthRoutes);
   app.register(consultationRoutes, { store });
+  app.register(iceServersRoutes, {
+    store,
+    turn: options.turn ?? null,
+    limits: options.credentialLimits ?? new CredentialLimits(clock),
+  });
 
   const io = new Server<ClientToServerEvents, ServerToClientEvents>(
     app.server,

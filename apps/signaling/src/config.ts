@@ -37,3 +37,41 @@ export function isProductionEnvironment(
     (railwayEnvironmentId !== undefined && railwayEnvironmentId.trim() !== '')
   );
 }
+
+export interface TurnConfig {
+  keyId: string;
+  apiToken: string;
+}
+
+/**
+ * Reads the Cloudflare Realtime TURN key (ADR 0011). In production both
+ * variables are required: without them calls would fail on 4G and
+ * corporate networks, so the server refuses to start instead. Elsewhere
+ * (local, CI, E2E) a missing key means no TURN: GET /ice-servers answers an
+ * empty list. One variable without the other is always an error.
+ */
+export function parseTurnConfig(
+  env: Record<string, string | undefined>,
+  { production }: { production: boolean },
+): TurnConfig | null {
+  const keyId = env['CLOUDFLARE_TURN_KEY_ID']?.trim() ?? '';
+  const apiToken = env['CLOUDFLARE_TURN_API_TOKEN']?.trim() ?? '';
+  if (keyId === '' && apiToken === '') {
+    if (production) {
+      throw new Error(
+        'CLOUDFLARE_TURN_KEY_ID and CLOUDFLARE_TURN_API_TOKEN are required in production.',
+      );
+    }
+    return null;
+  }
+  if (keyId === '' || apiToken === '') {
+    throw new Error(
+      'Set both CLOUDFLARE_TURN_KEY_ID and CLOUDFLARE_TURN_API_TOKEN, or neither.',
+    );
+  }
+  // The key id goes into the Cloudflare URL path.
+  if (!/^[A-Za-z0-9_-]+$/.test(keyId)) {
+    throw new Error('CLOUDFLARE_TURN_KEY_ID has unexpected characters.');
+  }
+  return { keyId, apiToken };
+}

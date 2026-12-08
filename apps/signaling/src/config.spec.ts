@@ -1,4 +1,9 @@
-import { DEFAULT_PORT, isProductionEnvironment, parsePort } from './config';
+import {
+  DEFAULT_PORT,
+  isProductionEnvironment,
+  parsePort,
+  parseTurnConfig,
+} from './config';
 
 describe('parsePort', () => {
   it('defaults to 3000 when PORT is missing or empty', () => {
@@ -38,5 +43,60 @@ describe('isProductionEnvironment', () => {
     { RAILWAY_ENVIRONMENT_ID: '' },
   ])('is not production with %j', (env) => {
     expect(isProductionEnvironment(env)).toBe(false);
+  });
+});
+
+describe('parseTurnConfig', () => {
+  const both = {
+    CLOUDFLARE_TURN_KEY_ID: 'abc123_-',
+    CLOUDFLARE_TURN_API_TOKEN: 'secret-token',
+  };
+
+  it('reads both variables', () => {
+    expect(parseTurnConfig(both, { production: true })).toEqual({
+      keyId: 'abc123_-',
+      apiToken: 'secret-token',
+    });
+  });
+
+  it('without them: no TURN outside production, a startup error in production', () => {
+    expect(parseTurnConfig({}, { production: false })).toBeNull();
+    expect(() => parseTurnConfig({}, { production: true })).toThrow(
+      /required in production/,
+    );
+    expect(() =>
+      parseTurnConfig(
+        { CLOUDFLARE_TURN_KEY_ID: ' ', CLOUDFLARE_TURN_API_TOKEN: '' },
+        { production: true },
+      ),
+    ).toThrow(/required in production/);
+  });
+
+  it('one variable without the other is always an error', () => {
+    for (const production of [true, false]) {
+      expect(() =>
+        parseTurnConfig({ CLOUDFLARE_TURN_KEY_ID: 'abc' }, { production }),
+      ).toThrow(/both/);
+      expect(() =>
+        parseTurnConfig(
+          { CLOUDFLARE_TURN_API_TOKEN: 'secret-token' },
+          { production },
+        ),
+      ).toThrow(/both/);
+    }
+  });
+
+  it('refuses a key id that would change the URL path, without echoing the token', () => {
+    let message = '';
+    try {
+      parseTurnConfig(
+        { ...both, CLOUDFLARE_TURN_KEY_ID: '../other' },
+        { production: true },
+      );
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error);
+    }
+    expect(message).toMatch(/unexpected characters/);
+    expect(message).not.toContain('secret-token');
   });
 });

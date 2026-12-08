@@ -23,7 +23,8 @@ export const ACK_TIMEOUT_MS = 10_000;
 /**
  * State of the connection to the signaling server, for the UI.
  *
- * - `idle`: nothing was asked yet (no join).
+ * - `idle`: no connection wanted: nothing was asked yet, or the client
+ *   closed the connection after a join without a valid answer.
  * - `connecting`: first connection in progress.
  * - `connected`: connected; the join is sent (again) on every connection.
  * - `reconnecting`: the connection dropped and Socket.IO is retrying.
@@ -115,6 +116,9 @@ export type SignalingSocketFactory = (url: string) => SignalingSocket;
 /** Socket.IO's reason when the server closed the connection on purpose. */
 const SERVER_DISCONNECT_REASON = 'io server disconnect';
 
+/** Socket.IO's reason when this client closed the connection. */
+const CLIENT_DISCONNECT_REASON = 'io client disconnect';
+
 interface Validator<T> {
   safeParse(value: unknown): { success: true; data: T } | { success: false };
 }
@@ -193,20 +197,32 @@ export function createSignalingClient(
       request = null;
       publish({ type: 'join-failed', error });
     };
+    /**
+     * Without a valid answer, the server may still have bound this
+     * connection to the participant, and it refuses a second join on a bound
+     * connection (`forbidden`). Closing it makes the next join() open a new
+     * one.
+     */
+    const failAndDropConnection = (error: SignalingError): void => {
+      fail(error);
+      socket.disconnect();
+      setConnection('idle');
+    };
     if (!outcome.ok) {
       if (outcome.error !== 'disconnected') {
-        fail(outcome.error);
+        failAndDropConnection(outcome.error);
       }
       // When disconnected, the next connection sends the join again.
       return;
     }
     const ack = outcome.value;
     if (!ack.ok) {
+      // A refused join binds nothing: the connection can be reused.
       fail(ack.error);
       return;
     }
     if (ack.role !== current.role) {
-      fail('invalid-response');
+      failAndDropConnection('invalid-response');
       return;
     }
     if (ack.role === 'patient' && current.role === 'patient') {
@@ -245,8 +261,14 @@ export function createSignalingClient(
     if (closed) {
       return;
     }
+    // A connection this client closed is not retried: it is idle until the
+    // next join(), never "reconnecting".
     setConnection(
-      reason === SERVER_DISCONNECT_REASON ? 'disconnected' : 'reconnecting',
+      reason === SERVER_DISCONNECT_REASON
+        ? 'disconnected'
+        : reason === CLIENT_DISCONNECT_REASON
+          ? 'idle'
+          : 'reconnecting',
     );
   });
 

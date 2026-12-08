@@ -74,10 +74,15 @@ class FakeSocket implements SignalingSocket {
     this.active = true;
   }
 
+  /** Like socket.io-client: a local disconnect fires 'disconnect' if connected. */
   disconnect(): void {
     this.disconnectCalls += 1;
+    const wasConnected = this.connected;
     this.active = false;
     this.connected = false;
+    if (wasConnected) {
+      this.fire('disconnect', 'io client disconnect');
+    }
   }
 
   removeAllListeners(): void {
@@ -268,7 +273,7 @@ describe('createSignalingClient', () => {
     ['an unknown error', { ok: false, error: 'boom' }],
     ['no ack data', undefined],
   ])(
-    'turns %s into invalid-response, without joining again',
+    'turns %s into invalid-response and drops the connection',
     async (_, response) => {
       const { socket, client, events } = setup();
       client.join(PATIENT_JOIN);
@@ -280,9 +285,8 @@ describe('createSignalingClient', () => {
         { type: 'join-failed', error: 'invalid-response' },
       ]);
       expect(ofType(events, 'joined')).toEqual([]);
-      socket.drops();
-      socket.serverConnects();
-      expect(socket.sent).toHaveLength(1);
+      expect(socket.disconnectCalls).toBe(1);
+      expect(client.getConnection()).toBe('idle');
     },
   );
 
@@ -295,6 +299,53 @@ describe('createSignalingClient', () => {
     expect(ofType(events, 'join-failed')).toEqual([
       { type: 'join-failed', error: 'timeout' },
     ]);
+  });
+
+  it('after a join timeout, the next join opens a new connection instead of reusing the old one', async () => {
+    // The server may have bound the old connection before the ack was lost,
+    // and it refuses a second join on a bound connection (forbidden).
+    const { socket, client } = setup();
+    client.join(PATIENT_JOIN);
+    socket.serverConnects();
+    socket.lastSent().fail();
+    await settle();
+
+    client.join(PATIENT_JOIN);
+    expect(socket.connectCalls).toBe(2);
+    expect(socket.sent).toHaveLength(1);
+
+    socket.serverConnects();
+    expect(socket.sent).toHaveLength(2);
+  });
+
+  it('never reports reconnecting when it dropped the connection itself', async () => {
+    const { socket, client, events } = setup();
+    client.join(PATIENT_JOIN);
+    socket.serverConnects();
+    socket.lastSent().fail();
+    await settle();
+    client.join(PATIENT_JOIN);
+
+    expect(ofType(events, 'connection').map((e) => e.connection)).toEqual([
+      'connecting',
+      'connected',
+      'idle',
+      'connecting',
+    ]);
+  });
+
+  it('keeps the connection after a join the server refused', async () => {
+    const { socket, client } = setup();
+    client.join(PATIENT_JOIN);
+    socket.serverConnects();
+    socket.lastSent().respond({ ok: false, error: 'room-full' });
+    await settle();
+    expect(socket.disconnectCalls).toBe(0);
+    expect(client.getConnection()).toBe('connected');
+
+    client.join(PATIENT_JOIN);
+    expect(socket.connectCalls).toBe(1);
+    expect(socket.sent).toHaveLength(2);
   });
 
   it('when the connection drops before the ack, joins again on the next connection without an error', async () => {

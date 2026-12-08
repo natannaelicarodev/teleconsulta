@@ -14,9 +14,6 @@ export function healthRetryDelay(failureCount: number): number {
   return Math.min(1_000 * 2 ** failureCount, 10_000);
 }
 
-/** Once awake, the server is not checked again for this long. */
-const HEALTH_STALE_MS = 30_000;
-
 /**
  * - `idle`: not asked yet.
  * - `checking`: waiting for GET /health, for less than 2 s.
@@ -32,6 +29,12 @@ export interface ServerWakeup {
   status: ServerWakeupStatus;
   retry(): void;
 }
+
+/**
+ * A page opened after this long checks the server again, in the background:
+ * the status stays `ready` meanwhile (see below).
+ */
+const HEALTH_STALE_MS = 30_000;
 
 export const healthQueryKey = (baseUrl: string) => ['health', baseUrl] as const;
 
@@ -50,7 +53,11 @@ export function useServerWakeup({ enabled = true } = {}): ServerWakeup {
     enabled,
     retry: HEALTH_RETRIES,
     retryDelay: healthRetryDelay,
+    // Socket.IO reconnects by itself: a refetch on focus or reconnect would
+    // only add noise.
     staleTime: HEALTH_STALE_MS,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 
   // Each "Tentar de novo" starts a new attempt with its own 2 s delay.
@@ -72,7 +79,10 @@ export function useServerWakeup({ enabled = true } = {}): ServerWakeup {
   let status: ServerWakeupStatus;
   if (!enabled) {
     status = 'idle';
-  } else if (query.isSuccess) {
+  } else if (query.data !== undefined) {
+    // Kept after a failed refetch (TanStack keeps the data): once the
+    // server answered, the page stays ready. A failed background check must
+    // not close a working waiting room.
     status = 'ready';
   } else if (query.isError) {
     status = 'failed';

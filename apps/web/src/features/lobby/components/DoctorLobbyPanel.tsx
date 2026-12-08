@@ -1,4 +1,6 @@
+import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { useRescueFocus } from '@/hooks/useRescueFocus';
 import type { LobbySnapshot } from '../useLobby';
 
 /** The doctor's view of the waiting room: who is there, admit or deny. */
@@ -14,9 +16,34 @@ export function DoctorLobbyPanel({
   const context = snapshot?.context;
   const patient = context?.patient ?? null;
   const pending = context?.pendingDecision ?? null;
+  const title = useRef<HTMLHeadingElement>(null);
+
+  let kind: 'connecting' | 'joining' | 'waiting' | 'empty';
+  if (snapshot?.value === 'connecting') {
+    kind = 'connecting';
+  } else if (!context?.joined) {
+    kind = 'joining';
+  } else if (patient?.status === 'waiting') {
+    kind = 'waiting';
+  } else {
+    kind = 'empty';
+  }
+  // "Admitir" and "Recusar" leave the screen once the server answers (or
+  // the patient leaves): focus goes to the panel's title, not to <body>.
+  // Counted during render, so other changes (joining, then empty) never
+  // move focus.
+  const [lastKind, setLastKind] = useState(kind);
+  const [buttonsLeft, setButtonsLeft] = useState(0);
+  if (kind !== lastKind) {
+    setLastKind(kind);
+    if (lastKind === 'waiting') {
+      setButtonsLeft((count) => count + 1);
+    }
+  }
+  useRescueFocus(title, { trigger: buttonsLeft, onMount: false });
 
   let content;
-  if (snapshot?.value === 'connecting') {
+  if (kind === 'connecting') {
     content = (
       <>
         <p className="text-lg font-medium">Conectando…</p>
@@ -25,9 +52,9 @@ export function DoctorLobbyPanel({
         )}
       </>
     );
-  } else if (!context?.joined) {
+  } else if (kind === 'joining') {
     content = <p className="text-muted-foreground">Entrando na consulta…</p>;
-  } else if (patient?.status === 'waiting') {
+  } else if (kind === 'waiting' && patient) {
     content = (
       <>
         <p>
@@ -71,7 +98,12 @@ export function DoctorLobbyPanel({
       aria-labelledby="waiting-room-title"
       className="flex flex-col gap-3 rounded-lg border p-4"
     >
-      <h2 id="waiting-room-title" className="text-xl font-semibold">
+      <h2
+        ref={title}
+        id="waiting-room-title"
+        tabIndex={-1}
+        className="text-xl font-semibold focus:outline-none"
+      >
         Sala de espera
       </h2>
       {content}

@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from 'react';
 import { useParams } from 'react-router';
 import { AlertRegion } from '@/components/AlertRegion';
@@ -41,6 +42,7 @@ import {
   WAKE_FAILED_MESSAGE,
 } from '@/features/server-wakeup/ServerWakeupNotice';
 import { useServerWakeup } from '@/features/server-wakeup/useServerWakeup';
+import { useRescueFocus } from '@/hooks/useRescueFocus';
 
 const DISCONNECTED_MESSAGE =
   'A conexão com a sala de espera foi encerrada: você abriu esta consulta em outra aba.';
@@ -77,7 +79,16 @@ function PatientConsultation({ consultationId }: { consultationId: string }) {
     queryFn: ({ signal }) => fetchConsultation(baseUrl, consultationId, signal),
     enabled: ready,
     retry: 2,
+    // Asked once: the waiting room then lives on the socket. A refetch that
+    // failed on focus or reconnect would put an error over a working room.
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
+  // A failed refetch keeps the data: only a first answer that never came is
+  // an error.
+  const consultationFailed =
+    consultation.isError && consultation.data === undefined;
   const exists = consultation.data != null;
 
   // The token from an earlier visit in this tab keeps the seat (ADR 0009).
@@ -145,7 +156,7 @@ function PatientConsultation({ consultationId }: { consultationId: string }) {
   }
 
   const error =
-    wakeup.status === 'failed' || consultation.isError
+    wakeup.status === 'failed' || consultationFailed
       ? WAKE_FAILED_MESSAGE
       : context?.signalingConnection === 'disconnected'
         ? DISCONNECTED_MESSAGE
@@ -166,7 +177,7 @@ function PatientConsultation({ consultationId }: { consultationId: string }) {
           </p>
         </div>
         <ServerWakeupNotice wakeup={wakeup} />
-        {consultation.isError && (
+        {consultationFailed && (
           <Button
             variant="outline"
             className="self-start"
@@ -183,24 +194,23 @@ function PatientConsultation({ consultationId }: { consultationId: string }) {
             name={name}
             onNameChange={setName}
             retryLabel={context?.error === 'room-full'}
+            refused={context?.error != null}
             onJoin={(displayName) => send({ type: 'JOIN', displayName })}
           />
         )}
         {state === 'lobby' && (
-          <section className="flex flex-col gap-2 rounded-lg border p-4">
-            <h2 className="text-xl font-semibold">Sala de espera</h2>
+          <StatusPanel title="Sala de espera">
             <p className="text-lg">
               {context?.joined
                 ? 'Aguardando o médico admitir você'
                 : 'Entrando na sala de espera…'}
             </p>
-          </section>
+          </StatusPanel>
         )}
         {state === 'connecting' && (
-          <section className="flex flex-col gap-2 rounded-lg border p-4">
-            <h2 className="text-xl font-semibold">Consulta</h2>
+          <StatusPanel title="Consulta">
             <p className="text-lg font-medium">Conectando…</p>
-          </section>
+          </StatusPanel>
         )}
 
         <section
@@ -217,19 +227,51 @@ function PatientConsultation({ consultationId }: { consultationId: string }) {
   );
 }
 
+/**
+ * Replaces the form (waiting) or the waiting room (connecting). Focus moves
+ * to its title when the control that had it left the screen.
+ */
+function StatusPanel({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useRescueFocus(heading);
+  return (
+    <section className="flex flex-col gap-2 rounded-lg border p-4">
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        className="text-xl font-semibold focus:outline-none"
+      >
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
 function JoinForm({
   name,
   onNameChange,
   retryLabel,
+  refused,
   onJoin,
 }: {
   name: string;
   onNameChange(name: string): void;
   retryLabel: boolean;
+  /** The form is back after a refused join: focus goes to its button. */
+  refused: boolean;
   onJoin(displayName: string): void;
 }) {
   const [invalid, setInvalid] = useState(false);
   const input = useRef<HTMLInputElement>(null);
+  const submitButton = useRef<HTMLButtonElement>(null);
+  useRescueFocus(submitButton, { enabled: refused });
   const inputId = useId();
   const hintId = useId();
   const errorId = useId();
@@ -276,7 +318,7 @@ function JoinForm({
           {NAME_ERROR}
         </p>
       )}
-      <Button type="submit" className="self-start">
+      <Button ref={submitButton} type="submit" className="self-start">
         {retryLabel ? 'Tentar de novo' : 'Entrar na sala de espera'}
       </Button>
     </form>

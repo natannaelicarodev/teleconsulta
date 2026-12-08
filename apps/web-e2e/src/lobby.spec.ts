@@ -26,17 +26,29 @@ test.describe('waiting room', () => {
     const patient = await openPatient(browser);
     await enterWaitingRoom(patient, link);
     await expect(liveRegion(patient)).toHaveText('Você está na sala de espera');
+    // The form left the screen: focus is on what replaced it, not on <body>.
+    await expect(
+      patient.getByRole('heading', { level: 2, name: 'Sala de espera' }),
+    ).toBeFocused();
 
     await expect(doctor.getByText(PATIENT_NAME, { exact: true })).toBeVisible();
     await expect(liveRegion(doctor)).toHaveText(
       `Paciente ${PATIENT_NAME} entrou na sala de espera`,
     );
-    await doctor.getByRole('button', { name: 'Admitir' }).click();
+    // Keyboard only: Enter on "Admitir".
+    await doctor.getByRole('button', { name: 'Admitir' }).focus();
+    await doctor.keyboard.press('Enter');
 
     await expect(doctor.getByText('Conectando…')).toBeVisible();
+    await expect(
+      doctor.getByRole('heading', { level: 2, name: 'Sala de espera' }),
+    ).toBeFocused();
     await expect(liveRegion(doctor)).toHaveText('Paciente admitido');
     await expect(patient.getByText('Conectando…')).toBeVisible();
     await expect(liveRegion(patient)).toHaveText('O médico admitiu você');
+    await expect(
+      patient.getByRole('heading', { level: 2, name: 'Consulta' }),
+    ).toBeFocused();
   });
 
   test('doctor denies: the patient gets their own screen, focused on the title', async ({

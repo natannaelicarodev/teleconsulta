@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { SignalingClientEvent } from '@teleconsulta/call-machine';
 import { loadParticipantToken } from '@/features/consultations/consultation-storage';
 import { ROOM_FULL_MESSAGE } from '@/features/lobby/lobby-error-messages';
+import { WAKE_FAILED_MESSAGE } from '@/features/server-wakeup/ServerWakeupNotice';
 import { awakeServer, stubFetch } from '@/test-utils/fake-fetch';
 import type { FakeSignalingClient } from '@/test-utils/fake-signaling';
 import { renderApp } from '@/test-utils/render-app';
@@ -19,6 +20,7 @@ const joined = (
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   sessionStorage.clear();
 });
@@ -203,5 +205,63 @@ describe('ConsultationPage (patient)', () => {
       expect(client.closed).toBe(true);
       expect(client.listenerCount()).toBe(0);
     }
+  });
+
+  describe('focus never falls to <body> when the form leaves', () => {
+    it('after joining: focus on "Sala de espera"; after admitted: on "Consulta"', async () => {
+      const { signaling } = await openConsultation();
+      const client = signaling.latest();
+      await joinAs('Maria Exemplo');
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { level: 2, name: 'Sala de espera' }),
+      );
+
+      emit(client, joined());
+      emit(client, { type: 'admitted' });
+      expect(document.activeElement).toBe(
+        screen.getByRole('heading', { level: 2, name: 'Consulta' }),
+      );
+    });
+
+    it('room-full: focus on "Tentar de novo" when the form comes back', async () => {
+      const { signaling } = await openConsultation();
+      await joinAs('Maria Exemplo');
+      emit(signaling.latest(), { type: 'join-failed', error: 'room-full' });
+      expect(document.activeElement).toBe(
+        screen.getByRole('button', { name: 'Tentar de novo' }),
+      );
+    });
+
+    it('does not take focus when the page opens', async () => {
+      await openConsultation();
+      expect(document.activeElement).toBe(document.body);
+    });
+  });
+
+  it('a failed background check of the server or the consultation keeps the waiting room', async () => {
+    const { signaling, queryClient } = await openConsultation();
+    const client = signaling.latest();
+    await joinAs('Maria Exemplo');
+    emit(client, { type: 'connection', connection: 'connected' });
+    emit(client, joined());
+
+    vi.useFakeTimers();
+    stubFetch(() => Promise.reject(new TypeError('Failed to fetch')));
+    await act(async () => {
+      const refetch = queryClient.refetchQueries();
+      await vi.advanceTimersByTimeAsync(120_000);
+      await refetch;
+    });
+    expect(
+      queryClient.getQueryState([
+        'consultation',
+        'http://signaling.test',
+        CONSULTATION_ID,
+      ])?.status,
+    ).toBe('error');
+    expect(client.closed).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
+    expect(screen.queryByText(WAKE_FAILED_MESSAGE)).toBeNull();
+    expect(screen.getByText('Aguardando o médico admitir você')).toBeTruthy();
   });
 });

@@ -20,15 +20,28 @@ export default defineConfig({
     baseURL,
     trace: 'on-first-retry',
   },
-  webServer: {
-    // web:preview dependsOn web:build, so tests always run against a fresh
-    // production build, not the dev server.
-    command: 'npx nx run web:preview',
-    url: getReadyUrl('http://localhost:4300'),
-    reuseExistingServer: !isCI,
-    cwd: workspaceRoot,
-    timeout: 120_000,
-  },
+  webServer: [
+    {
+      // web:preview dependsOn web:build, so tests always run against a fresh
+      // production build, not the dev server. Without VITE_SIGNALING_URL the
+      // build talks to http://localhost:3000, the server below.
+      command: 'npx nx run web:preview',
+      url: getReadyUrl('http://localhost:4300'),
+      reuseExistingServer: !isCI,
+      cwd: workspaceRoot,
+      timeout: 120_000,
+    },
+    {
+      // The signaling bundle, the same artifact Railway runs. Its default
+      // ALLOWED_ORIGINS (development) accepts the preview on port 4300.
+      // Locally, an already running `nx serve signaling` is reused.
+      command: 'npx nx run signaling:build && node apps/signaling/dist/main.js',
+      url: 'http://localhost:3000/health',
+      reuseExistingServer: !isCI,
+      cwd: workspaceRoot,
+      timeout: 120_000,
+    },
+  ],
   projects: [
     {
       name: 'chromium',

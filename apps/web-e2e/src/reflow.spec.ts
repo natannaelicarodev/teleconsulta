@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { createConsultation, openPatient } from './lobby-helpers';
 
 /*
  * WCAG 1.4.10 Reflow: at 320 CSS px wide (a 1280 px screen at 400% zoom)
@@ -54,4 +55,20 @@ test('pre-call page reflows at 320 px, with every control', async ({
 
   await expectNoHorizontalScroll(page);
   await expectControlsInside(page);
+});
+
+test('doctor and patient pages reflow at 320 px', async ({ page, browser }) => {
+  const link = await createConsultation(page);
+  await expectNoHorizontalScroll(page);
+  await expectControlsInside(page);
+
+  // A new context does not inherit test.use(): set the viewport again.
+  const patient = await openPatient(browser);
+  await patient.setViewportSize({ width: 320, height: 640 });
+  await patient.goto(link);
+  await expect(
+    patient.getByRole('textbox', { name: 'Seu nome' }),
+  ).toBeVisible();
+  await expectNoHorizontalScroll(patient);
+  await expectControlsInside(patient);
 });

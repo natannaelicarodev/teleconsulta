@@ -114,3 +114,22 @@ Cada falha virou uma correção, com o PR indicado.
 | A6   | Chrome    | A voz do teste saía cortada e abafada: o cancelamento de eco agia sobre o próprio retorno. | #12 |
 | D7   | todos     | O painel de erro com `role="alert"` não era anunciado ao aparecer.                         | #13 |
 | A14  | Firefox   | Um nome de dispositivo longo alargava a página para 326 px a 320 px de largura.            | #13 |
+
+## Estabilidade do E2E no Firefox (local)
+
+Durante o PR #13, o A7 falhou de forma intermitente no Windows com "Firefox fechou durante o `page.goto`". No CI nunca falhou.
+
+**Causa:** a máquina, não o teste. O disco C: estava com 0 GB livres, então o arquivo de paginação não crescia. Com 6 workers, os Firefox esgotavam a memória: o navegador caía, o Node abortava e, com menos workers, os testes quebravam com `ENOSPC`. Por isso nenhum teste foi marcado como instável.
+
+**Depois de liberar espaço** (C: com 82 GB livres), projetos `firefox` e `firefox-media-denied` rodados 10 vezes seguidas, sem cache do Nx:
+
+| Campo                | Valor                                                 |
+| -------------------- | ----------------------------------------------------- |
+| Data                 | 2026-12-07                                            |
+| Máquina              | Windows 11, 12 núcleos, 15 GB de RAM                  |
+| Workers              | 6 (padrão do Playwright: metade dos núcleos)          |
+| Resultado            | 10 de 10 runs verdes, 120 de 120 testes, nenhum flaky |
+| Memória comprometida | pico de 28,6 GB de um limite de 29,4 GB               |
+| Processos do Firefox | até 36 ao mesmo tempo                                 |
+
+A folga de memória é pequena. Por isso, um PR separado limita o E2E local a 3 workers; o CI continua com o padrão.

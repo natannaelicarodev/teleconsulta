@@ -20,5 +20,8 @@
       "type:state"
     ]
   },
-  "dependencies": {}
+  "dependencies": {
+    "@teleconsulta/contracts": "*",
+    "xstate": "5.33.5"
+  }
 }

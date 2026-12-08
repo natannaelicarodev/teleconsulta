@@ -146,6 +146,14 @@ Arquivos (principais): `apps/web/src/app/routes.tsx`, `main.tsx` (QueryClientPro
 
 - PR 2: `NODE_ENV: 'production'` no `env` do `.railway/railway.ts` (o Railway e o Railpack não garantem essa variável; sem ela, a falha na subida sem `ALLOWED_ORIGINS` nunca dispara e os defaults de localhost valem em produção). Conferir no `railway config plan`. Alternativa: exigir `ALLOWED_ORIGINS` sempre que `RAILWAY_ENVIRONMENT` existir. **Substituído na revisão do PR 2:** `NODE_ENV=production` nas variáveis do serviço também vale no build e faria o `npm ci` pular as `devDependencies`; o servidor passa a detectar o Railway por `RAILWAY_ENVIRONMENT_ID` (`isProductionEnvironment`), e o `railway.ts` não define `NODE_ENV`.
 - PR 2: a regra "Desconexão → papel fica livre" precisa conviver com o retorno por token. Resolvido pela decisão do humano: reserva de 60 s (ver "Reserva do paciente" no PR 2).
+- PR 3 (desvios pequenos do texto acima, conferidos na revisão do PR 3):
+  - O estado da conexão tem cinco valores, não dois: `idle` (nada pedido ainda), `connecting` (primeira conexão), `connected`, `reconnecting` (caiu e o Socket.IO tenta de novo) e `disconnected` (o servidor fechou a conexão de propósito: paciente recusado ou o mesmo participante abriu outra aba; sem nova tentativa). A UI do PR 4 mostra "Conexão perdida, tentando reconectar" só em `reconnecting`.
+  - `connecting` não é `type: 'final'`: um estado final pararia a máquina e o `HANG_UP` de `connecting` não teria efeito. Nesta etapa ele só sai por `HANG_UP`. `denied` e `ended` são finais.
+  - A máquina é dona do cliente de sinalização recebido no `input`: quando ela para (`ended`, `denied` ou `actor.stop()`), o cliente é fechado.
+  - Join recusado (`not-found`, `room-full`, `forbidden`, `timeout`, `invalid-response`) não é reenviado na reconexão; o paciente volta a `preCall` com o erro e tenta de novo pelo `JOIN`. `lobby:admit`/`lobby:deny` sem conexão falham na hora com `disconnected`, porque o Socket.IO enviaria o evento antes do join na próxima conexão.
+  - Join sem resposta válida (`timeout`, `invalid-response`, ack de outro papel) fecha a conexão e o estado volta a `idle`: o servidor pode já ter ligado o participante a ela e recusa um segundo join na mesma conexão (`forbidden`). O próximo `join()` abre uma conexão nova. Join recusado pelo servidor mantém a conexão (nada foi ligado).
+  - O adaptador `createSocketIoSocket` (socket.io-client real) não tem teste de unidade; a cobertura dele é o E2E do PR 4 contra o signaling real.
+  - Os eventos `signal:*` e `call:end` ficam para a Etapa 3 (WebRTC); o cliente desta etapa só trata a sala de espera e `peer:left`.
 - PR 4: `context.setOffline` pode não fechar um WebSocket já aberto no Chromium. Provar que "Conexão perdida, tentando reconectar" aparece de fato; se não aparecer, usar `page.routeWebSocket` para fechar a conexão. Rodar o spec 10 vezes seguidas e mostrar o resultado no PR.
 
 ## Revisão do senior-reviewer

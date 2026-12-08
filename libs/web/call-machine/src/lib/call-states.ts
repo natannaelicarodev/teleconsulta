@@ -1,6 +1,7 @@
 /**
  * States of a call (see CLAUDE.md, "Estados da chamada").
- * The XState machine arrives in Etapa 3; this list is its contract.
+ * The machine may use only these states: the waiting room (lobby-machine)
+ * arrives in Etapa 2, and Etapa 3 adds the WebRTC ones.
  */
 export const CALL_STATES = [
   'preCall',

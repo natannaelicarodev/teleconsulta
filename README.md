@@ -117,6 +117,7 @@ Guias: [Cloudflare Pages](docs/deploy/cloudflare-pages.md) · [Railway](docs/dep
 - [ADR 0007: Microfone mudo por `track.enabled`, sem `stop()`](docs/adr/0007-microfone-mudo-por-track-enabled.md)
 - [ADR 0008: Leitor de tela testado em duas camadas](docs/adr/0008-leitor-de-tela-em-duas-camadas.md)
 - [ADR 0009: Consultas em memória, chave do médico e token do paciente](docs/adr/0009-consultas-em-memoria-e-credenciais-da-sala.md)
+- [ADR 0010: Override do `ws` no `engine.io-client`](docs/adr/0010-override-do-ws-no-engine-io-client.md)
 
 ## Roadmap
 

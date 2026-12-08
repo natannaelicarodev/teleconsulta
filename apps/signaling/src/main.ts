@@ -1,5 +1,6 @@
 #!/usr/bin/env tsx
 // @nx-target-name: serve
+import { parseAllowedOrigins } from './allowed-origins';
 import { buildApp } from './app';
 import { parsePort } from './config';
 
@@ -9,7 +10,13 @@ const HOST = '0.0.0.0';
 
 async function start(): Promise<void> {
   const port = parsePort(process.env['PORT']);
-  const app = buildApp({ logger: true });
+  // Fails fast: in production a missing ALLOWED_ORIGINS stops the server
+  // instead of silently allowing only localhost. NODE_ENV is set in
+  // .railway/railway.ts because Railway does not guarantee it.
+  const isAllowedOrigin = parseAllowedOrigins(process.env['ALLOWED_ORIGINS'], {
+    production: process.env['NODE_ENV'] === 'production',
+  });
+  const app = buildApp({ logger: true, isAllowedOrigin });
 
   // Graceful shutdown: Railway sends SIGTERM on redeploy; Ctrl+C sends
   // SIGINT. close() stops accepting connections and runs onClose hooks.

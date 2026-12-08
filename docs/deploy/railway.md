@@ -8,17 +8,19 @@ O Railway **não lê** `.railway/` durante o deploy. O arquivo só tem efeito qu
 
 **No código** (`.railway/railway.ts`; `railway config plan` compara estes itens com o Railway):
 
-| Configuração                              | Valor                                                                                                                           |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Repositório e branch                      | `natannaelicarodev/teleconsulta`, `main`                                                                                        |
-| Builder                                   | Railpack                                                                                                                        |
-| Comando de build                          | `npx nx build signaling`                                                                                                        |
-| Comando de start                          | `node apps/signaling/dist/main.js`                                                                                              |
-| Healthcheck                               | `/health`                                                                                                                       |
-| Dormir quando ocioso (`sleepApplication`) | `true`: o plano Free é serverless. O front trata o "acordando o servidor" (Etapa 2).                                            |
-| Variável `NX_DAEMON`                      | `false`                                                                                                                         |
-| Wait for CI (`source.checkSuites`)        | `true`                                                                                                                          |
-| Watch paths (`build.watchPatterns`)       | `apps/signaling/**`, `libs/shared/**`, `package.json`, `package-lock.json`, `nx.json`, `tsconfig.base.json`, `.nvmrc`, `.npmrc` |
+| Configuração                              | Valor                                                                                                                                                                                                            |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Repositório e branch                      | `natannaelicarodev/teleconsulta`, `main`                                                                                                                                                                         |
+| Builder                                   | Railpack                                                                                                                                                                                                         |
+| Comando de build                          | `npx nx build signaling`                                                                                                                                                                                         |
+| Comando de start                          | `node apps/signaling/dist/main.js`                                                                                                                                                                               |
+| Healthcheck                               | `/health`                                                                                                                                                                                                        |
+| Dormir quando ocioso (`sleepApplication`) | `true`: o plano Free é serverless. O front trata o "acordando o servidor" (Etapa 2).                                                                                                                             |
+| Variável `NX_DAEMON`                      | `false`                                                                                                                                                                                                          |
+| Variável `NODE_ENV`                       | `production`: o Railway não garante essa variável, e o servidor só exige `ALLOWED_ORIGINS` em produção                                                                                                           |
+| Variável `ALLOWED_ORIGINS`                | `https://teleconsulta-8cv.pages.dev,https://*.teleconsulta-8cv.pages.dev`: origens do front que podem chamar a API e abrir o Socket.IO (produção e previews do Pages). Sem ela, em produção, o servidor não sobe |
+| Wait for CI (`source.checkSuites`)        | `true`                                                                                                                                                                                                           |
+| Watch paths (`build.watchPatterns`)       | `apps/signaling/**`, `libs/shared/**`, `package.json`, `package-lock.json`, `nx.json`, `tsconfig.base.json`, `.nvmrc`, `.npmrc`                                                                                  |
 
 **Só no painel** (o IaC não gerencia estes itens):
 
@@ -56,6 +58,16 @@ Antes de começar, o repositório precisa estar no GitHub com o CI rodando na `m
    - **Settings → Networking → Generate Domain**: gera a URL pública.
    - **Settings → Source**: confira que o deploy automático da branch `main` está ligado (só no painel).
 8. Faça um push na `main`. O deploy fica em `WAITING` até o CI terminar. Depois rode `curl https://<dominio>/health`; a resposta deve ser `{"status":"ok"}`.
+
+## Depois de mudar o `railway.ts`
+
+O merge na `main` não aplica o arquivo. Depois do merge, rode na raiz:
+
+```bash
+railway config plan
+```
+
+Confira que as diferenças são só as do PR (por exemplo, `NODE_ENV` e `ALLOWED_ORIGINS` na Etapa 2) e então rode `railway config apply`. Se a variável `ALLOWED_ORIGINS` faltar em produção, o servidor para na subida com `ALLOWED_ORIGINS is required in production`: é proposital, para nunca aceitar só `localhost` em silêncio.
 
 ## Como saber se está sincronizado
 

@@ -42,6 +42,13 @@ export default defineRailway(() => {
     env: {
       // The Nx daemon is useless in one-shot container builds.
       NX_DAEMON: 'false',
+      // Railway does not guarantee NODE_ENV; the server requires
+      // ALLOWED_ORIGINS only in production (apps/signaling/src/main.ts).
+      NODE_ENV: 'production',
+      // Front ends allowed to call the API and open a Socket.IO connection:
+      // production and the Pages previews (one label, e.g. the branch name).
+      ALLOWED_ORIGINS:
+        'https://teleconsulta-8cv.pages.dev,https://*.teleconsulta-8cv.pages.dev',
     },
   });
 

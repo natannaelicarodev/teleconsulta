@@ -29,12 +29,14 @@ const CLOUDFLARE_BODY = {
   ],
 };
 
-function fakeFetch(response: () => Promise<Response> | Response) {
+function fakeFetch(
+  response: (init: RequestInit | undefined) => Promise<Response> | Response,
+) {
   const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
   const fetchImpl = vi.fn(
     async (input: string | URL | Request, init?: RequestInit) => {
       calls.push({ url: String(input), init });
-      return response();
+      return response(init);
     },
   );
   return { calls, fetch: fetchImpl as unknown as typeof fetch };
@@ -137,40 +139,49 @@ describe('createCloudflareTurn', () => {
     ).toBe('no-turn-urls');
   });
 
-  it('times out after the limit', async () => {
-    const { fetch } = fakeFetch(
-      () =>
+  it('aborts the request when Cloudflare does not answer in time', async () => {
+    // Never answers on its own: only the request's AbortSignal ends it, so
+    // the test fails if createCloudflareTurn stops passing a timeout signal.
+    const { calls, fetch } = fakeFetch(
+      (init) =>
         new Promise<Response>((_resolve, reject) => {
-          setTimeout(
-            () => reject(new DOMException('timed out', 'TimeoutError')),
-            5,
-          );
+          const signal = init?.signal;
+          if (!signal) {
+            return;
+          }
+          signal.addEventListener('abort', () => reject(signal.reason), {
+            once: true,
+          });
         }),
     );
-    expect(
-      await failure(
-        createCloudflareTurn({
-          config: CONFIG,
-          fetch,
-          timeoutMs: 1,
-        }).generate(),
+    const outcome = failure(
+      createCloudflareTurn({ config: CONFIG, fetch, timeoutMs: 20 }).generate(),
+    );
+    const result = await Promise.race([
+      outcome,
+      new Promise<string>((resolve) =>
+        setTimeout(() => resolve('still waiting'), 1_000),
       ),
-    ).toBe('timeout');
+    ]);
+    expect(result).toBe('timeout');
+    expect(calls[0]?.init?.signal).toBeInstanceOf(AbortSignal);
   });
 
   it('a network error is reported without the token', async () => {
     const { fetch } = fakeFetch(() => {
-      throw new TypeError('fetch failed');
+      throw new TypeError(`fetch failed for ${CONFIG.apiToken}`);
     });
-    let message = '';
-    try {
-      await createCloudflareTurn({ config: CONFIG, fetch }).generate();
-    } catch (error) {
-      message = error instanceof Error ? error.message : String(error);
-      expect(error).toBeInstanceOf(TurnCredentialsError);
-      expect((error as TurnCredentialsError).reason).toBe('network');
-    }
-    expect(message).not.toContain(CONFIG.apiToken);
+    const error: unknown = await createCloudflareTurn({ config: CONFIG, fetch })
+      .generate()
+      .then(
+        () => null,
+        (reason: unknown) => reason,
+      );
+    expect(error).toBeInstanceOf(TurnCredentialsError);
+    expect((error as TurnCredentialsError).reason).toBe('network');
+    expect((error as TurnCredentialsError).message).not.toContain(
+      CONFIG.apiToken,
+    );
   });
 });
 

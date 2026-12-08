@@ -31,7 +31,12 @@ railway config plan
 railway config apply
 ```
 
-O `plan` deve mostrar só as duas variáveis, como preservadas. Faça isso **antes do merge**: o deploy da `main` é automático, e em produção o servidor se recusa a subir sem as duas variáveis (`CLOUDFLARE_TURN_KEY_ID and CLOUDFLARE_TURN_API_TOKEN are required in production.`).
+O `plan` deve mostrar só as duas variáveis, como preservadas.
+
+Cuidados nesse intervalo (variáveis já criadas, PR ainda não mergeado):
+
+- Criar variáveis no painel pode fazer o Railway reimplantar a versão atual da `main`. É inofensivo: ela ainda ignora as duas variáveis.
+- Não rode `railway config apply` a partir da `main`: o `railway.ts` dela ainda não tem as duas variáveis, e o `apply` proporia removê-las. Se o `plan` mostrar remoção de `CLOUDFLARE_TURN_*`, não aplique. Faça isso **antes do merge**: o deploy da `main` é automático, e em produção o servidor se recusa a subir sem as duas variáveis (`CLOUDFLARE_TURN_KEY_ID and CLOUDFLARE_TURN_API_TOKEN are required in production.`).
 
 ## Conferir
 

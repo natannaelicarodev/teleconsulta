@@ -378,6 +378,32 @@ describe('lobbyMachine', () => {
   });
 
   describe('context shared by both roles', () => {
+    it('joined is true only while the join is confirmed on the current connection', () => {
+      const { client, actor } = startPatient();
+      expect(actor.getSnapshot().context.joined).toBe(false);
+      actor.send({ type: 'JOIN', displayName: 'Maria Exemplo' });
+      client.emit({ type: 'connection', connection: 'connected' });
+      expect(actor.getSnapshot().context.joined).toBe(false);
+      client.emit(patientJoined());
+      expect(actor.getSnapshot().context.joined).toBe(true);
+
+      client.emit({ type: 'connection', connection: 'reconnecting' });
+      expect(actor.getSnapshot().context.joined).toBe(false);
+      client.emit({ type: 'connection', connection: 'connected' });
+      expect(actor.getSnapshot().context.joined).toBe(false);
+      client.emit(patientJoined());
+      expect(actor.getSnapshot().context.joined).toBe(true);
+
+      client.emit({ type: 'join-failed', error: 'forbidden' });
+      expect(actor.getSnapshot().context.joined).toBe(false);
+    });
+
+    it('joined follows the doctor join too', () => {
+      const { client, actor } = startDoctor();
+      client.emit(doctorJoined(null));
+      expect(actor.getSnapshot().context.joined).toBe(true);
+    });
+
     it('follows the connection state', () => {
       const { client, actor } = patientInLobby();
       expect(actor.getSnapshot().context.signalingConnection).toBe('idle');

@@ -22,15 +22,22 @@ export const ParticipantTokenSchema = SecretTokenSchema;
 export const DISPLAY_NAME_MAX_LENGTH = 60;
 
 /**
- * Name shown to the other participant. Trimmed, 1 to 60 characters, and no
- * control characters (line breaks, NUL, escape sequences).
+ * Name shown to the other participant. Trimmed, 1 to 60 characters, with no
+ * control characters (line breaks, NUL, escape sequences) and no
+ * bidirectional embedding, override or isolate characters (U+202A–U+202E,
+ * U+2066–U+2069), which would reorder what the doctor reads and what a
+ * screen reader announces. Other format characters stay allowed: the
+ * zero-width joiner is part of composed emoji.
  */
 export const DisplayNameSchema = z
   .string()
   .trim()
   .min(1)
   .max(DISPLAY_NAME_MAX_LENGTH)
-  .regex(/^\P{Cc}*$/u, 'Control characters are not allowed');
+  .regex(
+    /^[^\p{Cc}\u202A-\u202E\u2066-\u2069]*$/u,
+    'Control and bidirectional formatting characters are not allowed',
+  );
 
 export const PARTICIPANT_ROLES = ['doctor', 'patient'] as const;
 

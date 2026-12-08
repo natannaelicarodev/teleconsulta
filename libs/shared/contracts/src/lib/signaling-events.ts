@@ -57,6 +57,17 @@ export const PatientWaitingSchema = z.strictObject({
 
 export type PatientWaiting = z.infer<typeof PatientWaitingSchema>;
 
+/**
+ * lobby:patient-returned (server → doctor): the admitted patient dropped and
+ * came back within the 60 s seat reservation (ADR 0009). A patient who is
+ * still waiting is announced with lobby:patient-waiting instead.
+ */
+export const PatientReturnedSchema = z.strictObject({
+  patientName: DisplayNameSchema,
+});
+
+export type PatientReturned = z.infer<typeof PatientReturnedSchema>;
+
 /** lobby:admitted and lobby:denied (server → patient): no data. */
 export const EmptyPayloadSchema = z.strictObject({});
 
@@ -135,6 +146,7 @@ export const clientEventSchemas = {
 /** Schemas of the events the server sends, by event name. */
 export const serverEventSchemas = {
   'lobby:patient-waiting': PatientWaitingSchema,
+  'lobby:patient-returned': PatientReturnedSchema,
   'lobby:admitted': EmptyPayloadSchema,
   'lobby:denied': EmptyPayloadSchema,
   'signal:description': SessionDescriptionSchema,
@@ -172,6 +184,7 @@ export interface ClientToServerEvents {
 
 export interface ServerToClientEvents {
   'lobby:patient-waiting': (payload: PatientWaiting) => void;
+  'lobby:patient-returned': (payload: PatientReturned) => void;
   'lobby:admitted': (payload: EmptyPayload) => void;
   'lobby:denied': (payload: EmptyPayload) => void;
   'signal:description': (payload: SessionDescription) => void;

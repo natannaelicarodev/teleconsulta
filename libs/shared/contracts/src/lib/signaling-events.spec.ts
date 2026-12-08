@@ -4,6 +4,7 @@ import {
   EmptyPayloadSchema,
   IceCandidateSchema,
   LobbyDecisionSchema,
+  PatientReturnedSchema,
   PatientWaitingSchema,
   PeerLeftSchema,
   SDP_MAX_LENGTH,
@@ -103,6 +104,13 @@ describe('lobby payloads', () => {
     expect(PatientWaitingSchema.safeParse({ patientName: '' }).success).toBe(
       false,
     );
+  });
+
+  it('validates the returning admitted patient name', () => {
+    expect(
+      PatientReturnedSchema.safeParse({ patientName: 'Maria' }).success,
+    ).toBe(true);
+    expect(PatientReturnedSchema.safeParse({}).success).toBe(false);
   });
 
   it('accepts only an empty object for admitted/denied', () => {
@@ -217,6 +225,7 @@ describe('event maps', () => {
       'call:ended',
       'lobby:admitted',
       'lobby:denied',
+      'lobby:patient-returned',
       'lobby:patient-waiting',
       'peer:left',
       'signal:candidate',

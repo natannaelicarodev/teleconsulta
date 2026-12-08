@@ -27,20 +27,98 @@ describe('AckSchema', () => {
 });
 
 describe('JoinAckSchema', () => {
-  it('accepts a patient join with a participant token', () => {
-    expect(
-      JoinAckSchema.safeParse({ ok: true, participantToken: TOKEN }).success,
-    ).toBe(true);
+  describe('patient', () => {
+    it.each(['waiting', 'admitted'])(
+      'accepts a join that resumes the %s status',
+      (status) => {
+        expect(
+          JoinAckSchema.safeParse({
+            ok: true,
+            role: 'patient',
+            participantToken: TOKEN,
+            status,
+          }).success,
+        ).toBe(true);
+      },
+    );
+
+    it('requires the participant token and the status', () => {
+      expect(
+        JoinAckSchema.safeParse({
+          ok: true,
+          role: 'patient',
+          status: 'waiting',
+        }).success,
+      ).toBe(false);
+      expect(
+        JoinAckSchema.safeParse({
+          ok: true,
+          role: 'patient',
+          participantToken: TOKEN,
+        }).success,
+      ).toBe(false);
+    });
+
+    it('rejects a malformed token or an unknown status', () => {
+      expect(
+        JoinAckSchema.safeParse({
+          ok: true,
+          role: 'patient',
+          participantToken: 'short',
+          status: 'waiting',
+        }).success,
+      ).toBe(false);
+      expect(
+        JoinAckSchema.safeParse({
+          ok: true,
+          role: 'patient',
+          participantToken: TOKEN,
+          status: 'denied',
+        }).success,
+      ).toBe(false);
+    });
   });
 
-  it('accepts a doctor join without a token', () => {
-    expect(JoinAckSchema.safeParse({ ok: true }).success).toBe(true);
+  describe('doctor', () => {
+    it('accepts a join with no patient yet', () => {
+      expect(
+        JoinAckSchema.safeParse({ ok: true, role: 'doctor', patient: null })
+          .success,
+      ).toBe(true);
+    });
+
+    it.each(['waiting', 'admitted'])(
+      'accepts a join with a %s patient',
+      (status) => {
+        expect(
+          JoinAckSchema.safeParse({
+            ok: true,
+            role: 'doctor',
+            patient: { name: 'Maria', status },
+          }).success,
+        ).toBe(true);
+      },
+    );
+
+    it('requires the patient field, even when empty', () => {
+      expect(
+        JoinAckSchema.safeParse({ ok: true, role: 'doctor' }).success,
+      ).toBe(false);
+    });
+
+    it('rejects an invalid patient name', () => {
+      expect(
+        JoinAckSchema.safeParse({
+          ok: true,
+          role: 'doctor',
+          patient: { name: 'Maria\u202E', status: 'waiting' },
+        }).success,
+      ).toBe(false);
+    });
   });
 
-  it('rejects a malformed participant token', () => {
-    expect(
-      JoinAckSchema.safeParse({ ok: true, participantToken: 'short' }).success,
-    ).toBe(false);
+  it('rejects a success without a role', () => {
+    expect(JoinAckSchema.safeParse({ ok: true }).success).toBe(false);
   });
 
   it('accepts a refused join', () => {

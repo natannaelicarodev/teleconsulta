@@ -23,9 +23,12 @@ Na Etapa 2, o servidor de sinalização passa a guardar consultas e a controlar 
   - o cliente reemite `consultation:join` a cada `connect`;
   - o médico com a chave substitui o socket antigo do papel, sem prazo;
   - o paciente com o token substitui o socket antigo e retoma `waiting` ou `admitted`;
-  - substituir um socket não emite `peer:left`.
+  - substituir um socket não emite `peer:left`;
+  - o ack de sucesso do join diz em que ponto a sala está: o paciente recebe o token e o `status` (`waiting` ou `admitted`); o médico recebe `patient`, que é `null` ou `{ name, status }`. Assim o médico que entra depois ou recarrega a página sabe se há paciente esperando ou já admitido;
+  - se o paciente que volta estava esperando, o médico recebe `lobby:patient-waiting` de novo; se já estava admitido, recebe `lobby:patient-returned`.
 - **Reserva de 60 s do paciente** (decisão do Natannael). Quando o socket do paciente cai sem substituto, o outro lado recebe `peer:left` na hora, e o lugar fica reservado ao token por 60 s. Nesse prazo, outro paciente recebe `room-full`. Passado o prazo, o lugar fica livre e o token antigo deixa de valer. Sem prazo, quem fecha a aba (e perde o `sessionStorage`) travaria a consulta.
 - **Recusa pelo token.** O paciente recusado que volta com o mesmo token recebe `forbidden` enquanto a consulta existir. Quem chega sem token entra como paciente novo, e o médico pode recusar de novo: uma recusa não tranca a consulta.
+- O nome exibido recusa caracteres de controle e os de formatação bidirecional (U+202A–U+202E e U+2066–U+2069), que inverteriam o texto no painel do médico e no que o leitor de tela anuncia.
 - Chaves, tokens, nomes, SDP e candidatos ICE nunca vão para os logs.
 
 ## Consequências

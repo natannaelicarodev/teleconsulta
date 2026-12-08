@@ -30,6 +30,13 @@ describe('DisplayNameSchema', () => {
     expect(DisplayNameSchema.parse('  Maria Souza  ')).toBe('Maria Souza');
   });
 
+  it('accepts composed emoji (zero-width joiner)', () => {
+    // Woman health worker: U+1F469 U+200D U+2695 U+FE0F.
+    expect(
+      DisplayNameSchema.safeParse('Ana \u{1F469}\u200D\u2695\uFE0F').success,
+    ).toBe(true);
+  });
+
   it('accepts accents and 60 characters', () => {
     expect(DisplayNameSchema.safeParse('João Antônio').success).toBe(true);
     expect(DisplayNameSchema.safeParse('a'.repeat(60)).success).toBe(true);
@@ -42,6 +49,9 @@ describe('DisplayNameSchema', () => {
     ['a line break', 'Maria\nSouza'],
     ['a NUL character', 'Maria\u0000'],
     ['an escape sequence', '\u001b[31mMaria'],
+    ['a right-to-left override', 'Maria\u202Eaicnerolf'],
+    ['a left-to-right embedding', '\u202AMaria'],
+    ['a bidirectional isolate', 'Maria\u2066Souza\u2069'],
   ])('rejects a name with %s', (_label, value) => {
     expect(DisplayNameSchema.safeParse(value).success).toBe(false);
   });

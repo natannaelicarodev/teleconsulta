@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ParticipantTokenSchema } from './consultation.js';
+import { DisplayNameSchema, ParticipantTokenSchema } from './consultation.js';
 
 /**
  * Why the server refused a client event. Sent in the Socket.IO
@@ -30,16 +30,44 @@ export const AckSchema = z.discriminatedUnion('ok', [
 
 export type Ack = z.infer<typeof AckSchema>;
 
+/** Where the patient is in the waiting room. */
+export const PatientStatusSchema = z.enum(['waiting', 'admitted']);
+
+export type PatientStatus = z.infer<typeof PatientStatusSchema>;
+
 /**
- * Acknowledgement of consultation:join. A patient receives a participant
- * token to take their seat back after a reconnection; a doctor does not
- * (the doctor key already does that).
+ * Successful join of a patient. The participant token (new on the first
+ * join, the same one on a return) lets the patient take their seat back
+ * after a reconnection; the status says where they are, so a returning
+ * patient resumes waiting or the admitted call.
  */
-export const JoinAckSchema = z.discriminatedUnion('ok', [
-  z.object({
-    ok: z.literal(true),
-    participantToken: ParticipantTokenSchema.optional(),
-  }),
+export const PatientJoinSuccessSchema = z.object({
+  ok: z.literal(true),
+  role: z.literal('patient'),
+  participantToken: ParticipantTokenSchema,
+  status: PatientStatusSchema,
+});
+
+/**
+ * Successful join of a doctor. The doctor key already proves the role, so
+ * there is no token. `patient` tells a doctor who joins late or reloads the
+ * page whether a patient is waiting or already admitted.
+ */
+export const DoctorJoinSuccessSchema = z.object({
+  ok: z.literal(true),
+  role: z.literal('doctor'),
+  patient: z
+    .object({
+      name: DisplayNameSchema,
+      status: PatientStatusSchema,
+    })
+    .nullable(),
+});
+
+/** Acknowledgement of consultation:join. */
+export const JoinAckSchema = z.union([
+  PatientJoinSuccessSchema,
+  DoctorJoinSuccessSchema,
   AckFailureSchema,
 ]);
 

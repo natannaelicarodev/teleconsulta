@@ -178,6 +178,8 @@ Plano detalhado: [plano da Etapa 2](plano-etapa-2.md).
 - [ ] TURN configurado e endpoint `/ice-servers` com credencial temporária
 - [ ] Testar chamada entre redes diferentes (Wi-Fi × 4G)
 
+Plano detalhado: [plano da Etapa 3](plano-etapa-3.md).
+
 **Etapa 4 — Robustez (3 a 4 dias)**
 
 - [ ] Indicador de qualidade com `getStats` (latência, perda de pacotes, bitrate)
@@ -185,6 +187,7 @@ Plano detalhado: [plano da Etapa 2](plano-etapa-2.md).
 - [ ] Trocar câmera ou microfone durante a chamada com `replaceTrack`
 - [ ] Compartilhamento de tela
 - [ ] Chat de texto pelo `RTCDataChannel`
+- [ ] Retomar a chamada após F5 de qualquer lado: `sessionId` nos sinais + `peer:rejoined` + ICE restart. Motivo: o F5 do paciente no celular é comum, e na Etapa 3 ele encerra a chamada (decisão D2 do [plano da Etapa 3](plano-etapa-3.md))
 
 **Etapa 5 — Vitrine (2 a 3 dias)**
 

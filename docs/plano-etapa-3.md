@@ -1,0 +1,167 @@
+# Plano — Etapa 3: chamada 1:1
+
+Base: `main` em 8d26c56. Backlog da Etapa 3 (plano-fase-1.md), na ordem:
+
+1. `libs/web/webrtc` com o padrão perfect negotiation
+2. Máquina de estados da chamada em XState, com testes de cada transição (estende a `lobby-machine` da Etapa 2)
+3. Ligar e desligar microfone e câmera, encerrar a chamada
+4. TURN configurado e endpoint `/ice-servers` com credencial temporária
+5. Testar chamada entre redes diferentes (Wi-Fi × 4G)
+
+Fora desta etapa (Etapa 4): `getStats`, ICE restart, trocar dispositivo durante a chamada (a UI; o mecanismo de troca de track já nasce aqui, ver PR 3), compartilhar tela, chat, e **retomar a chamada depois de um F5 de qualquer um dos lados** (decisão D2, ver "Recarregar a página no meio da chamada").
+
+## Conceitos (para a entrevista)
+
+- **SDP (oferta/resposta):** cada lado descreve o que quer enviar e receber (codecs, trilhas, impressão digital DTLS). Um lado faz `createOffer` + `setLocalDescription` e manda pelo servidor; o outro faz `setRemoteDescription` + `createAnswer`. O servidor só repassa o texto.
+- **ICE:** cada lado descobre endereços onde pode ser alcançado (candidatos: rede local, IP público via STUN, retransmissão via TURN) e troca esses candidatos pelo servidor; o navegador testa pares até achar um que funcione. TURN é o plano B quando a rede bloqueia a conexão direta (4G, rede corporativa): a mídia passa pelo servidor TURN, ainda cifrada ponta a ponta (DTLS-SRTP).
+- **Perfect negotiation:** padrão do W3C em que os dois lados rodam o mesmo código e podem renegociar a qualquer momento. Se as duas ofertas se cruzam ("glare"), o lado **educado** (polite) desfaz a própria oferta (`rollback`) e aceita a do outro; o **mal-educado** (impolite) ignora a oferta que chegou. Aqui o paciente é o educado e o médico o mal-educado, fixo pelo papel.
+
+## Entrega em 5 PRs (cada um com revisão, verify e CI verdes)
+
+### PR 1 — `feat(signaling): add short-lived TURN credentials endpoint` (branch `feat/ice-servers`)
+
+Arquivos: `libs/shared/contracts/src/lib/ice-servers.ts` + spec; `apps/signaling/src/ice/{cloudflare-turn,ice-servers-route,credential-limits}.ts` + specs; `rooms/consultation-store.ts` (consultar credencial e estado admitido); `config.ts` (variáveis TURN); `app.ts`; `.railway/railway.ts` (`preserve()` para as duas variáveis); `docs/deploy/railway.md` e `docs/deploy/cloudflare-turn.md` (novo); `docs/plano-etapa-3.md` (este plano); `docs/adr/0011-credenciais-turn.md`; `docs/plano-fase-1.md` (backlog da Etapa 4: item "Retomar a chamada após F5 de qualquer lado: `sessionId` nos sinais + `peer:rejoined` + ICE restart", com o motivo: F5 do paciente no celular é comum).
+
+- **Contrato:** `IceServersResponseSchema` `{ iceServers: Array<{ urls: string | string[], username?: string, credential?: string }> }`, `urls` só com esquemas `stun:`, `turn:` ou `turns:`. Valida a resposta da Cloudflare no servidor e a do servidor no front.
+- **Cloudflare:** `POST https://rtc.live.cloudflare.com/v1/turn/keys/{CLOUDFLARE_TURN_KEY_ID}/credentials/generate-ice-servers`, `Authorization: Bearer {CLOUDFLARE_TURN_API_TOKEN}`, corpo `{ "ttl": 7200 }` (2 h: mais do que uma consulta de demonstração e curta o bastante para não virar credencial permanente; a Cloudflare recomenda TTL maior que a sessão, porque a alocação TURN é renovada com a mesma credencial). Resposta 201 validada com o schema; timeout de 5 s (`AbortSignal.timeout`), `fetch` injetável nos testes.
+- **Filtro de URLs, por regra (esquema, porta, transporte), não por texto exato:** a Cloudflare devolve 2 URLs STUN e 6 TURN, e o Firefox avisa e fica mais lento com 5 ou mais. Mantemos no máximo uma de cada: STUN na 3478; `turn:` UDP na 3478; `turn:` TCP na 3478; `turns:` TCP na 443 (TLS na 443 passa pela maioria dos firewalls). Se depois do filtro não sobrar nenhuma URL `turn:`/`turns:` (a Cloudflare mudou o formato), registra `turn-credentials-failed` e cai no fallback abaixo, com teste.
+- **Rota `GET /ice-servers` (decisão D1: opção A com dois reforços):**
+  - Credencial da consulta no cabeçalho `Authorization: Bearer <doctorKey ou participantToken>`, nunca na URL (o Fastify registra a URL no log), e `?consultationId=`. Comparação igual à do store (`timingSafeEqual` sobre SHA-256).
+  - **Só com paciente admitido:** o médico e o paciente só recebem credencial se a consulta já tiver um paciente **admitido**; antes disso, 403 para os dois. Sem essa regra, qualquer pessoa cria uma consulta pelo `POST /consultations`, recebe a `doctorKey` e gera credenciais TURN.
+  - **Limites (em memória, relógio injetável):** 10 credenciais por minuto por consulta e **30 por hora no servidor inteiro**; acima disso, 429. Só contam pedidos que chegam a gerar credencial na Cloudflare.
+  - `Cache-Control: no-store`. CORS existente mais o cabeçalho `Authorization` no preflight.
+- **Sem TURN configurado e falhas:**
+  - Produção (`isProductionEnvironment`): a subida falha sem `CLOUDFLARE_TURN_KEY_ID` e `CLOUDFLARE_TURN_API_TOKEN`, como `ALLOWED_ORIGINS`.
+  - Local, CI e E2E (sem as variáveis): responde `{ iceServers: [] }`. Duas abas na mesma máquina conectam pelos candidatos locais, e o CI não depende de rede externa. As regras de credencial (403) valem do mesmo jeito.
+  - Em produção, Cloudflare fora do ar, resposta inválida ou filtro vazio: responde 200 só com `stun:stun.cloudflare.com:3478` (gratuito, sem chave) e registra `turn-credentials-failed`. A chamada ainda funciona em boa parte das redes; recusar com 503 derrubaria todas.
+  - O front trata 429 e qualquer falha do mesmo jeito: segue só com o STUN público (PR 4).
+- **Logs:** nunca o token, o `username` ou o `credential` da Cloudflare; só `consultationId`, papel e resultado. Teste que captura o logger, como na Etapa 2.
+- **Railway:** o valor das duas variáveis é definido à mão no painel do Railway (segredo fora do repositório); o `railway.ts` usa `preserve()` para não apagá-lo nem expô-lo no plan. Passos manuais na decisão D3.
+- **Testes:** cliente da Cloudflare com `fetch` falso (201 válido e filtro por regra, filtro vazio, 401, timeout, JSON inválido); rota com `app.inject` (sem credencial 401, credencial errada 403, outra consulta 403, médico **sem paciente admitido** 403, paciente em espera 403, médico e paciente admitido 200, 11º pedido no minuto da mesma consulta 429, 31º pedido na hora entre consultas diferentes 429, relógio falso liberando depois da janela, lista vazia sem configuração, fallback STUN em falha da Cloudflare); config (produção sem as variáveis falha); logger sem segredos.
+
+### PR 2 — `feat(signaling): end the consultation on call:end` (branch `feat/end-consultation`)
+
+Separado do PR 1 porque muda o protocolo e o ciclo de vida do ADR 0009, e não deve ficar escondido no squash do endpoint TURN. Arquivos: `apps/signaling/src/rooms/{consultation-store,lobby-gateway}.ts` + specs; `docs/adr/0009-consultas-em-memoria-e-credenciais-da-sala.md` (nota de alteração: consulta encerrada é apagada); `libs/shared/contracts/src/lib/signaling-events.ts` + spec (`reason` no `CallEndSchema`); `docs/plano-fase-1.md` (tabela de protocolo, linha do `call:end`).
+
+- **Motivo do fim no contrato (revisão 3):** `CallEndSchema` ganha `reason` opcional, `'hang-up' | 'connection-lost' | 'connect-failed'`, validado com Zod nos dois lados e repassado sem mudança em `call:ended`. Sem ele, quem recebe `call:ended` porque o outro lado estourou um prazo veria "O outro participante encerrou a chamada", embora ninguém tenha desligado. Aditivo: um `call:end` sem `reason` continua válido (tratado como `hang-up`).
+
+- **Fim da consulta no servidor:** hoje `call:end` só repassa a mensagem e a vaga continua `admitted`: um F5 na tela "Chamada encerrada" voltaria a "conectar" sem ninguém do outro lado. Passa a ser: `call:end` de um participante **admitido** (médico ou paciente) encerra a consulta, com ou sem o outro conectado. O servidor repassa `call:ended` se houver par, responde `{ ok: true }` e apaga a consulta do store. Depois disso, join, relay e `/ice-servers` daquela consulta recebem `not-found` (o front já mostra "Consulta não encontrada ou expirada"). Sem mudar os contratos.
+- **Testes:** `call:end` encerra a consulta (join, relay e `/ice-servers` depois dão `not-found`), com e sem o par conectado; de paciente não admitido → `not-admitted`; `reason` repassado em `call:ended` e `reason` inválido → `invalid-payload`; depois de apagar a consulta, os vínculos dos sockets com ela são limpos, e um `disconnect` posterior não emite `peer:left` nem deixa entrada no store.
+
+### PR 3 — `feat(webrtc): add peer connection with perfect negotiation` (branch `feat/webrtc-peer`)
+
+Arquivos: `libs/web/webrtc/src/lib/{peer-session,perfect-negotiation}.ts` + specs, `src/testing.ts` (`RTCPeerConnection` falso, exportado só para specs, como `libs/web/media/src/testing.ts`); `package.json` da lib (dep `@teleconsulta/contracts`); `docs/adr/0012-perfect-negotiation-e-transceivers.md`.
+
+- `createPeerSession({ polite, iceServers, iceTransportPolicy?, sendSignal, createPeerConnection? })`, sem React e sem `libs/web/media` (a fronteira `type:webrtc → type:contracts` continua):
+  - **Perfect negotiation** como no exemplo do W3C: `makingOffer`, `ignoreOffer`, `isSettingRemoteAnswerPending`; `onnegotiationneeded` faz `setLocalDescription()` sem argumentos; oferta em colisão: o educado faz rollback implícito (`setRemoteDescription` faz o rollback sozinho nos navegadores atuais), o mal-educado ignora a oferta e os candidatos dela. Erro de `addIceCandidate` só é tolerado quando `ignoreOffer`, e mesmo assim vai para o estado de erro, nunca para um `catch {}` vazio.
+  - **Transceivers fixos (ADR 0012):** o médico (oferta) cria um transceiver de áudio e um de vídeo `sendrecv` ao começar. O paciente usa os que chegam na oferta: transceivers criados por `setRemoteDescription` nascem `recvonly`, então o paciente define `direction = 'sendrecv'` e aplica as tracks **entre** o `setRemoteDescription` e o próprio `setLocalDescription()` da resposta. Se fizesse depois, dispararia `negotiationneeded` e passaria a ofertar. Motivo dos transceivers fixos: se os dois lados chamassem `addTransceiver`, cada um criaria os seus e a sessão teria 4 m-lines. Com eles, ligar e desligar a câmera é só `sender.replaceTrack(track | null)`, sem renegociar; a troca de dispositivo da Etapa 4 usa o mesmo caminho.
+  - `setLocalTracks({ audio, video })`: guarda as tracks desejadas e aplica com `replaceTrack` por tipo assim que os transceivers existem (no paciente, as tracks da `LocalMedia` chegam antes da oferta). Idempotente: a mesma track não chama `replaceTrack` de novo.
+  - Saída: `onStateChange` com `connectionState` (`new | connecting | connected | disconnected | failed | closed`); `onRemoteStream` com **um único** `MediaStream` para a sessão inteira (a identidade não muda quando o outro muta ou desliga a câmera); `onRemoteVideoMuted` a partir dos eventos `mute`/`unmute` da track de vídeo remota.
+  - `handleSignal(description | candidate)`: candidatos que chegam antes da descrição remota ficam numa fila e entram depois.
+  - `sendSignal` pode falhar (o servidor responde `not-admitted` quando o outro lado está fora): a falha vai para o estado de erro da sessão; não há reenvio na Etapa 3 (sem o outro lado, a conexão cai e a máquina trata como queda).
+  - `close()`: remove listeners e faz `pc.close()`; não para as tracks locais (são da página, ver PR 5).
+- **Testes** com o `RTCPeerConnection` falso (jsdom não tem WebRTC): oferta normal; glare com o educado (aceita a oferta remota) e com o mal-educado (ignora oferta e candidatos); a resposta do paciente sai com `sendrecv` e o paciente não gera oferta; tracks pedidas antes da oferta são aplicadas depois do `setRemoteDescription`; candidato antes da descrição remota; `replaceTrack` sem renegociação; o `MediaStream` remoto é o mesmo objeto do começo ao fim; falha de `sendSignal` vira estado de erro; `close()` sem listener sobrando. O comportamento real é provado no E2E do PR 5 com dois navegadores.
+
+### PR 4 — `feat(call-machine): add call states over WebRTC` (branch `feat/call-machine-call`)
+
+Arquivos: `libs/web/call-machine/src/lib/{signaling-client,lobby-machine → call-machine,ice-servers}.ts` + specs; `package.json` da lib (deps `@teleconsulta/webrtc` e `@teleconsulta/media`, do workspace); `index.ts` (reexporta os tipos que a UI precisa); `docs/plano-fase-1.md` e `CLAUDE.md` (diagrama e lista de estados: `connecting → ended` por falha ou 30 s).
+
+- **Cliente de sinalização:** `sendDescription`, `sendCandidate`, `endCall(duration)` (acks validados); eventos `signal-description`, `signal-candidate`, `call-ended`, todos validados com Zod.
+- **Fila de sinais na máquina:** sinais que chegam em `connecting` antes de a sessão existir (o paciente ainda busca as credenciais quando a oferta chega) ficam numa fila de no máximo 50 e são entregues na ordem quando a sessão nasce; acima do limite, o mais antigo sai e o erro vai para o contexto. Sinais em `preCall`, `lobby`, `ended` e `denied` são ignorados. A fila é descartada ao sair de `connecting`/`connected`/`reconnecting`.
+- **`fetchIceServers(baseUrl, consultationId, credential)`:** `GET /ice-servers` com o cabeçalho `Authorization`, validado com `IceServersResponseSchema`; qualquer falha (rede, 403, 429, resposta inválida) → `stun:stun.cloudflare.com:3478`, com o motivo no contexto (para os testes; a UI não mostra). `?ice=relay` na URL da página vira `iceTransportPolicy: 'relay'` (teste manual do TURN, PR 5).
+- **Máquina** (renomeada para `callMachine`; `lobbyMachine` deixa de existir), só estados de `CALL_STATES`:
+  - **`connecting`** deixa de ser terminal. Invoca a sessão (`fromCallback`): busca as credenciais, cria a `PeerSession` (paciente `polite: true`, médico `false`) e repassa as tracks da `LocalMedia` recebida no `input` a cada mudança do snapshot (`setLocalTracks`).
+    - `connectionState = connected` → `connected`, com `connectedAt` (relógio injetável).
+    - `connectionState = failed` ou 30 s sem conectar (`after`) → `ended` com o motivo "Não foi possível conectar".
+    - `call:ended` → `ended`, com o motivo pelo `reason` recebido: `hang-up` (ou ausente) → "O outro participante encerrou a chamada"; `connection-lost` → "A conexão caiu"; `connect-failed` → "Não foi possível conectar".
+  - **`connected`:** `disconnected` ou `failed` → `reconnecting`; `call:ended` → `ended`.
+  - **`reconnecting`:** `connected` de novo → `connected` (o navegador se recuperou sozinho); 30 s sem voltar → `ended` com o motivo "A conexão caiu"; `call:ended` → `ended`. Só há esse prazo: a reserva de 60 s do paciente (ADR 0009) é do servidor e não vira timer aqui. O ICE restart, que tira a conexão de `failed`, é da Etapa 4.
+  - **`peer:left` durante `connecting`/`connected`/`reconnecting`** (o servidor só emite `reason: 'disconnected'`): não muda o estado. Queda só da sinalização do outro lado não é queda da mídia; a tela só mostra "Reconectando…" quando o `connectionState` cai. O contexto guarda `peerSignalingConnected: false` até o outro voltar.
+  - **`HANG_UP`** (global): em `connecting`, `connected` e `reconnecting` envia `call:end` (duração 0 em `connecting`; em segundos desde `connectedAt` nos outros) e vai para `ended` sem esperar o ack; nos outros estados só vai para `ended`.
+  - **Duração exibida no fim:** sempre a calculada localmente a partir de `connectedAt` (os dois lados medem o mesmo intervalo com diferença de milissegundos); o `duration` recebido em `call:ended` não é usado na tela.
+  - **Toda entrada em `ended` a partir de `connecting`, `connected` ou `reconnecting` envia `call:end`** (best effort, sem esperar o ack), com o `reason` do próprio fim (`hang-up`, `connection-lost` ou `connect-failed`), não só o `HANG_UP`: "A conexão caiu" e "Não foi possível conectar" também encerram a consulta no servidor, coerente com o front que apaga as credenciais. Quem recebeu `call:ended` não envia de volta.
+  - **Erro de sinal não muda o estado:** uma falha em `handleSignal` (ex.: `setRemoteDescription` recusando uma oferta) vai só para o contexto. O estado depende apenas do `connectionState` e dos timers.
+  - **Rejoin durante a chamada:** `JOINED` com `status: 'admitted'` em `connected` ou `reconnecting` (o Socket.IO do paciente caiu e voltou, a mídia seguiu) não volta para `connecting`.
+  - Em `ended` e `denied`, a máquina para: fecha a sessão (`pc.close()`) e o cliente de sinalização. A mídia local não é dela (PR 5).
+  - `TOGGLE_MIC` e `TOGGLE_CAMERA` repassam para a `LocalMedia` (`setMicOn` / `setCameraOn`); o contexto lê `micOn` e `cameraOn` do snapshot dela.
+- **Recarregar a página no meio da chamada (decisão D2: Etapa 4).** Sem identificar a que conexão cada sinal pertence, recriar a conexão quando o outro lado volta quebra uma chamada saudável: uma simples queda do Socket.IO do paciente faz o servidor emitir `lobby:patient-returned`, e uma oferta nova chegaria a uma conexão antiga com outra impressão digital DTLS. Por isso, na Etapa 3, **ninguém recria a conexão**:
+  - O médico ignora `PATIENT_RETURNED` durante a chamada (só atualiza o contexto).
+  - **F5 do paciente** (determinístico): a conexão do médico cai, ele vai para "Reconectando…" e, depois de 30 s, "Chamada encerrada" com "A conexão caiu" (e o `call:end` apaga a consulta). O paciente que recarregou entra de novo, vai para `connecting` (o ack diz `admitted`) e, sem oferta do médico (o paciente só responde), recebe o `call:ended` do médico com `connection-lost` e termina com "A conexão caiu" (se o médico ainda não tiver estourado o prazo quando o paciente estourar o dele, o paciente termina com "Não foi possível conectar" e o médico recebe `connect-failed`).
+  - **F5 do médico** (depende do navegador): o médico recarregado recebe `admitted`, vai para `connecting` e **oferta**. A oferta nova (outra impressão digital DTLS e outro ufrag) chega à conexão antiga do paciente: alguns navegadores tratam como um restart e reconectam; outros recusam no `setRemoteDescription`, o erro vai para o contexto e a chamada termina pelos timers (30 s). O comportamento por navegador fica anotado no teste manual.
+  - Etapa 4: `sessionId` nos sinais (ou o evento `peer:rejoined`) junto com o ICE restart, para retomar a chamada nos dois sentidos.
+- **Testes:** cada transição nova, permitida e proibida (ex.: `CONNECTION_STATE connected` em `lobby`, `call:ended` em `preCall`), com cliente de sinalização falso, `PeerSession` falsa e relógio falso; `failed` e timeout de 30 s em `connecting`; `call:ended` em `connecting`, `connected` e `reconnecting`, com cada `reason` (e sem `reason`) levando ao motivo certo; `HANG_UP` de cada estado (envia `call:end` só de `connecting`, `connected` e `reconnecting`, com a duração certa); timeout de 30 s em `reconnecting` e volta a `connected` antes dele; `peer:left` não muda o estado; `PATIENT_RETURNED` durante a chamada não recria a sessão; fila de sinais (entrega em ordem, limite de 50, ignorada fora de `connecting`); `call:end` em toda entrada em `ended` a partir de `connecting`/`connected`/`reconnecting` (inclusive por timeout e `failed`) e nunca depois de `call:ended`; uma oferta que falha em `reconnecting` não muda o estado; `JOINED` `admitted` em `connected`/`reconnecting` não volta a `connecting`; parada fecha sessão e cliente e não para a mídia; o teste que compara os estados com `CALL_STATES` continua.
+
+### PR 5 — `feat(web): add the call screen and controls` (branch `feat/web-call`)
+
+Arquivos (principais): `features/call/` (`CallView`, `RemoteVideo`, `LocalVideo`, `CallControls`, `CallEndedView`, `call-announcements.ts`); `routes/doctor/DoctorPage.tsx` e `routes/consultation/ConsultationPage.tsx` (passam para a chamada em `connecting`); `features/devices/components/PreCallPanel.tsx` (recebe a mídia por prop); `features/consultations/consultation-storage.ts` (limpar credenciais); `features/lobby/useLobby.ts` → `features/call/useCall.ts`; specs; `apps/web-e2e/src/call*.spec.ts`; `docs/testes-manuais/etapa-3.md`; `README.md`; `plano-fase-1.md` (marcar itens).
+
+- **Mesma URL:** a chamada acontece em `/medico/:id` e `/consulta/:id`; a página troca a pré-chamada pela chamada em `connecting`.
+- **Dono da mídia local:** a página. Ela cria a `LocalMedia` (o `useLocalMedia` sobe do `PreCallPanel` para a página), entrega à pré-chamada por prop e à máquina pelo `input`, e é ela quem chama `stop()`: ao desmontar e quando a máquina chega a `ended` ou `denied`. A câmera e o mudo escolhidos na pré-chamada continuam na chamada, sem segundo `getUserMedia`. `stop()` já é idempotente (`createLocalMedia`); o PR prova com teste de StrictMode e desmontagem sem track viva.
+- **Tela da chamada:** vídeo remoto grande; vídeo local pequeno, espelhado e sem som (`muted`); "Conectando…" sobre o vídeo remoto até `connected`; "Câmera desligada" quando a track remota fica `muted` **depois de já ter mostrado vídeo** (a track nasce `muted` até o primeiro quadro, e isso não é câmera desligada); "Reconectando…" em `reconnecting`.
+- **Controles** (um `CallControls`, todos pelo teclado, com rótulo): "Microfone" e "Câmera" com `aria-pressed`; "Encerrar chamada" sem confirmação (um clique encerra, como nas plataformas de vídeo).
+- **Áudio remoto:** o `<video>` remoto toca o som. Se o `play()` for bloqueado pela política de autoplay (ex.: paciente que entrou e ficou sem interagir), aparece o botão "Ativar som" no lugar de falhar calado.
+- **Fim:** `CallEndedView` com o foco no título "Chamada encerrada" (sem anúncio extra na região `aria-live`: o foco no título já faz o leitor ler; dois avisos repetiriam), o motivo ("Você encerrou a chamada", "O outro participante encerrou a chamada", "A conexão caiu", "Não foi possível conectar") e a duração. A tela diz o que fazer em seguida (decisão da revisão 2): médico, o botão "Criar nova consulta"; paciente, o texto "Peça um novo link ao médico." e o link "Voltar para o início". Em `ended`, a página apaga do `sessionStorage` a `doctorKey` ou o token e o nome do paciente daquela consulta.
+- **aria-live** (a mesma região sempre montada da Etapa 2): "Conectado", "Reconectando", "Conexão restabelecida" e "O outro participante desligou a câmera" (só na transição de vídeo para câmera desligada, nunca no início nem na reconexão). Microfone e câmera próprios não ganham anúncio: o leitor já lê o `aria-pressed` do botão ao apertar.
+- **Testes de componente:** controles (`aria-pressed`, rótulos, um clique repassa à máquina); troca pré-chamada → chamada sem novo `getUserMedia`; "Ativar som" quando `play()` rejeita; fim com foco no título e sem anúncio duplicado; credenciais apagadas em `ended`; StrictMode e saída da página fecham tudo (sem track nem listener sobrando). Leitor virtual para os anúncios da chamada e para o fim (uma leitura só).
+- **E2E** (dois contextos, mídia falsa, signaling real sem TURN, lista ICE vazia, sem rede externa):
+  - Fluxo completo até os dois verem o vídeo do outro tocando (`videoWidth > 0` e `currentTime` avançando, esperando por estado, sem `waitForTimeout`) e com **áudio remoto**: `<video>` remoto com `muted === false` e `srcObject` com uma track de áudio `live`.
+  - Mutar o microfone e desligar a câmera não renegociam (contagem de `signal:description`) e não trocam a identidade do `srcObject` remoto.
+  - Desligar a câmera mostra "Câmera desligada" no outro lado, **em Chromium e Firefox**. Se o evento `mute` da track remota depois de `replaceTrack(null)` não for confiável em algum dos dois, isso volta como escalação (sinal de estado de mídia pelo DataChannel ou pela sinalização).
+  - "Encerrar chamada" leva os dois a "Chamada encerrada"; reabrir o link depois mostra "Consulta não encontrada ou expirada".
+  - Paciente fecha a aba durante a chamada → médico em "Reconectando…" e, com `page.clock` avançando 30 s, "Chamada encerrada" com "A conexão caiu".
+  - F5 do paciente durante a chamada, com ordem fixa pelo `page.clock` das duas páginas: o paciente recarrega e entra de novo (fica em `connecting`); avança primeiro o relógio do médico, que termina com "A conexão caiu"; depois o paciente, sem avançar o próprio relógio, termina com "A conexão caiu" (recebido por `call:ended` com `connection-lost`). O F5 do médico não é determinístico e fica só no teste manual.
+  - Axe na tela da chamada e na de fim; reflow 320 px; fluxo principal também no `firefox`.
+- **Forçar o TURN (teste manual):** `?ice=relay` na URL usa `iceTransportPolicy: 'relay'`, para provar no preview que o TURN da Cloudflare funciona (sem ele, a chamada não conecta). O parâmetro não expõe nada além do que o próprio navegador já pode configurar.
+
+## Dependências novas
+
+Nenhuma. `@teleconsulta/webrtc` e `@teleconsulta/media` entram como dependências do workspace na `call-machine` (`"*"`, como as outras libs). Fronteiras: `type:state` já pode importar `type:webrtc` e `type:media`.
+
+## Decisões do humano (2026-12-08)
+
+- **D1: A, com dois reforços.** Credencial da consulta no `Authorization`; `/ice-servers` só entrega credencial se a consulta já tiver paciente admitido, para o médico e para o paciente (senão 403); limite global de 30 credenciais por hora no servidor (429), além das 10 por minuto por consulta. Testes para os dois casos. Incorporado no PR 1.
+- **D2: Etapa 4.** Na Etapa 3, quem perde o outro lado vai para "Reconectando…" e, depois de 30 s, para "Chamada encerrada" com o motivo "A conexão caiu". Incorporado no PR 4. Detalhe que segue a mesma decisão: o "F5 do paciente" que o plano anterior cobria recriando a conexão no `PATIENT_RETURNED` também fica para a Etapa 4, porque, sem identificar a sessão nos sinais, essa recriação quebraria chamadas saudáveis a cada queda do Socket.IO do paciente (achado da revisão 1).
+- **D3: aprovado.** Passos guiados quando chegar a hora, e só depois de o Natannael confirmar que a Cloudflare não pediu cartão. Ordem (o deploy da `main` no Railway é automático, `docs/deploy/railway.md`):
+  1. Cloudflare: Realtime → TURN Server → criar uma chave TURN; guardar o Key ID e o API token (mostrado só uma vez). Confirmar que não pediu cartão.
+  2. Railway (painel do serviço `signaling`): criar `CLOUDFLARE_TURN_KEY_ID` e `CLOUDFLARE_TURN_API_TOKEN`.
+  3. **Logo antes do merge do PR 1**, com o `railway.ts` da branch: `railway config plan` (as duas variáveis aparecem como preservadas, com o valor oculto) e `railway config apply`. Sem as variáveis, a produção se recusa a subir de propósito.
+- **F5 do paciente (revisão 2): A.** Aceito que o F5 de qualquer lado encerre a chamada até a Etapa 4, com duas condições: (1) o item "Retomar a chamada após F5 de qualquer lado: `sessionId` nos sinais + `peer:rejoined` + ICE restart" entra no backlog da Etapa 4 do `plano-fase-1.md`, com o motivo (F5 do paciente no celular é comum), no PR 1; (2) a tela final de cada lado diz o que fazer: médico "Criar nova consulta", paciente "Peça um novo link ao médico" (PR 5).
+- **UX:** "Encerrar chamada" sem confirmação e o botão "Ativar som" mantidos como recomendado pela revisão; o Natannael não pediu mudança nas decisões de 2026-12-08 (confirmar no PR 5, com os textos novos).
+
+## Trade-offs e riscos
+
+- **Franquia do TURN:** a Cloudflare dá 1.000 GB por mês (SFU e TURN compartilham) e cobra US$ 0,05/GB acima disso. A documentação não diz o que acontece numa conta sem cartão que passa da franquia. Mitigação: credencial só com paciente admitido, 10 por minuto por consulta e 30 por hora no servidor, TTL de 2 h, e o TURN só é usado quando a conexão direta falha. Plano B do plano-fase-1: Metered Open Relay (20 GB).
+- **Limite global de 30 por hora:** numa demonstração com muitas chamadas seguidas, a 31ª chamada da hora sai só com STUN (pode não conectar em 4G ou rede corporativa). Aceitável para portfólio.
+- **Fallback só com STUN** quando a Cloudflare falha: a chamada pode não conectar em 4G e redes corporativas, mas não cai para todo mundo.
+- **F5 no meio da chamada encerra a chamada** até a Etapa 4 (D2).
+- **Safari/iOS:** risco do plano-fase-1. O E2E roda Chromium e Firefox; Safari fica no teste manual (iPhone, se disponível).
+- **`RTCPeerConnection` falso nos testes de unidade:** prova a lógica do padrão, não o navegador. O E2E com dois navegadores é a prova real.
+
+## Testes manuais (para o humano, `docs/testes-manuais/etapa-3.md`)
+
+- Duas abas no Chrome (preview): chamada completa, mutar, desligar câmera, encerrar; reabrir o link depois mostra "Consulta não encontrada ou expirada".
+- Celular no 4G (Wi-Fi desligado) × computador no Wi-Fi: a chamada conecta (item 5 do backlog). Em `chrome://webrtc-internals`, o par de candidatos escolhido.
+- `?ice=relay` nos dois lados: conecta pelo TURN (candidato `relay` em `chrome://webrtc-internals`).
+- Fechar a aba do paciente durante a chamada: médico vê "Reconectando…" e, depois de 30 s, "Chamada encerrada" com "A conexão caiu".
+- F5 do médico durante a chamada, no Chrome e no Firefox: anotar por navegador se a chamada se recupera sozinha ou termina em 30 s.
+- Desligar o Wi-Fi do paciente por uns 5 s durante a chamada: os dois voltam a "Conectado" sozinhos, sem trocar de tela.
+- NVDA real (máquina que não seja a de desenvolvimento): anúncios "Conectado", "Reconectando", título "Chamada encerrada" lido uma vez, estado dos botões.
+- Safari (Mac ou iPhone), se disponível.
+
+## Revisão do senior-reviewer
+
+### Revisão 1 — ESCALAR PARA O HUMANO (D1, D2 ampliada, D3) e 16 ajustes
+
+Ajustes incorporados acima: saída de `connecting` por `failed` e por 30 s; `peer:left` e `call:ended` também em `connecting`; `HANG_UP` em `connecting` envia `call:end`; `peer:left` com `reason: 'left'` nunca é emitido (caso removido); fim da consulta no servidor e limpeza do `sessionStorage`; falha no envio de sinal; direção `sendrecv` do paciente entre `setRemoteDescription` e `setLocalDescription`; tracks guardadas até os transceivers existirem; fila de sinais com limite e escopo; um só prazo em `reconnecting`; "Câmera desligada" provado em Chromium e Firefox e só depois de ter havido vídeo; sem anúncio duplicado no fim; a página é dona da `LocalMedia`; E2E com áudio remoto, identidade do `srcObject`, `page.clock` e sem rede externa; filtro de URLs por regra com aviso quando vazio; duração local no fim. Ordem do D3 corrigida (aplicar antes do merge).
+
+### Revisão 2 — ESCALAR PARA O HUMANO (F5 do paciente) e 6 ajustes
+
+Ajustes incorporados acima: F5 do médico descrito como dependente do navegador (erro de sinal só no contexto, estado só por `connectionState` e timers); E2E do F5 do paciente com `page.clock` e F5 do médico no teste manual; `call:end` em toda entrada em `ended` vinda da chamada; teste de rejoin do paciente durante a chamada; fim da consulta no servidor num PR próprio (PR 2) com nota no ADR 0009 e teste de limpeza dos sockets; diagrama de estados com `connecting → ended` no PR 4.
+
+### Revisão 3 — AJUSTES (2)
+
+Incorporados acima: `reason` opcional no `CallEndSchema` (`hang-up`, `connection-lost`, `connect-failed`) no PR 2, para quem recebe `call:ended` mostrar o motivo real, com testes na máquina (cada motivo em cada estado) e no servidor (repasse e `invalid-payload`); E2E do F5 do paciente com ordem fixa pelo `page.clock` e um único resultado esperado.
+
+### Revisão 4 — APROVADO
+
+Os dois ajustes da revisão 3 estão no plano; as decisões D1, D2, D3 e a do F5 do paciente, com as duas condições, estão registradas. Passos manuais do Natannael: antes do merge do PR 1, a chave TURN e as duas variáveis no Railway, com `plan`/`apply` (D3); no preview do PR 5, os testes manuais listados acima.

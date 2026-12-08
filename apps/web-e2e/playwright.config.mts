@@ -12,6 +12,10 @@ export default defineConfig({
   // Preset: html report in test-output/playwright/report, forbidOnly on CI.
   ...nxE2EPreset(import.meta.dirname, { testDir: './src' }),
   retries: isCI ? 2 : 0,
+  // Locally, at most 3 workers: 6 parallel Firefox instances (the default on
+  // a 12-core machine) reached 97% of the Windows commit limit. CI keeps the
+  // Playwright default.
+  workers: isCI ? undefined : 3,
   use: {
     baseURL,
     trace: 'on-first-retry',

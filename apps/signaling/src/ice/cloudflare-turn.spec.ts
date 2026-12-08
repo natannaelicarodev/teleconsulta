@@ -157,12 +157,14 @@ describe('createCloudflareTurn', () => {
     const outcome = failure(
       createCloudflareTurn({ config: CONFIG, fetch, timeoutMs: 20 }).generate(),
     );
+    let guard: ReturnType<typeof setTimeout> | undefined;
     const result = await Promise.race([
       outcome,
-      new Promise<string>((resolve) =>
-        setTimeout(() => resolve('still waiting'), 1_000),
-      ),
+      new Promise<string>((resolve) => {
+        guard = setTimeout(() => resolve('still waiting'), 1_000);
+      }),
     ]);
+    clearTimeout(guard);
     expect(result).toBe('timeout');
     expect(calls[0]?.init?.signal).toBeInstanceOf(AbortSignal);
   });

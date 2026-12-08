@@ -132,4 +132,4 @@ Durante o PR #13, o A7 falhou de forma intermitente no Windows com "Firefox fech
 | Memória comprometida | pico de 28,6 GB de um limite de 29,4 GB               |
 | Processos do Firefox | até 36 ao mesmo tempo                                 |
 
-A folga de memória é pequena. Por isso, um PR separado limita o E2E local a 3 workers; o CI continua com o padrão.
+A folga de memória é pequena. Por isso, o PR #15 limita o E2E local a 3 workers; o CI continua com o padrão.

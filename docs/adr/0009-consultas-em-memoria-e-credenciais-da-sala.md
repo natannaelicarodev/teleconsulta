@@ -1,0 +1,38 @@
+# 9. Consultas em memória, chave do médico e token do paciente
+
+- Status: aceito
+- Data: 2026-12-07
+- Plano detalhado: [plano da Etapa 2](../plano-etapa-2.md)
+
+## Contexto
+
+Na Etapa 2, o servidor de sinalização passa a guardar consultas e a controlar a sala de espera. A fase 1 não tem banco de dados nem login real: o "login" é um botão de demonstração. Três problemas aparecem:
+
+- **Onde guardar as consultas.** Um banco seria uma conta nova e mais infraestrutura, para dados que só existem durante uma consulta de demonstração.
+- **Quem é o médico.** O protocolo do plano só tinha `consultationId`, `role` e `displayName` no `consultation:join`. Quem tivesse o link do paciente podia entrar como médico e se admitir sozinho.
+- **Reconexão.** O Socket.IO cria um socket novo a cada reconexão e não devolve as salas, e o servidor só percebe que o socket antigo morreu depois do ping timeout (cerca de 45 s). Sem uma regra, um F5 do médico ou uma queda de rede do paciente daria "sala cheia", ou o paciente admitido perderia o lugar.
+
+## Decisão
+
+- **Consultas em memória**, num `Map` do processo, com relógio injetável para testes:
+  - consulta que nunca recebeu ninguém expira em 15 min; consulta usada expira 2 h depois que o último participante sai;
+  - limite de 500 consultas: no limite, a consulta ociosa mais antiga é descartada; só com as 500 ocupadas o `POST /consultations` responde 503.
+- **Chave do médico (`doctorKey`).** O `POST /consultations` devolve 32 bytes aleatórios em base64url. O front guarda a chave no `sessionStorage`, nunca na URL, e a envia no `consultation:join` do médico. O servidor compara o SHA-256 das duas chaves com `timingSafeEqual`, então uma chave de outro tamanho não lança erro nem vaza tempo.
+- **Token do paciente (`participantToken`).** O ack do primeiro `consultation:join` do paciente devolve um token, também guardado no `sessionStorage`.
+- **Retorno à sala:**
+  - o cliente reemite `consultation:join` a cada `connect`;
+  - o médico com a chave substitui o socket antigo do papel, sem prazo;
+  - o paciente com o token substitui o socket antigo e retoma `waiting` ou `admitted`;
+  - substituir um socket não emite `peer:left`.
+- **Reserva de 60 s do paciente** (decisão do Natannael). Quando o socket do paciente cai sem substituto, o outro lado recebe `peer:left` na hora, e o lugar fica reservado ao token por 60 s. Nesse prazo, outro paciente recebe `room-full`. Passado o prazo, o lugar fica livre e o token antigo deixa de valer. Sem prazo, quem fecha a aba (e perde o `sessionStorage`) travaria a consulta.
+- **Recusa pelo token.** O paciente recusado que volta com o mesmo token recebe `forbidden` enquanto a consulta existir. Quem chega sem token entra como paciente novo, e o médico pode recusar de novo: uma recusa não tranca a consulta.
+- Chaves, tokens, nomes, SDP e candidatos ICE nunca vão para os logs.
+
+## Consequências
+
+- Nenhuma conta nem serviço novo, e o estado é simples de testar em Node.
+- Um reinício do servidor apaga todas as consultas. No plano gratuito do Railway o serviço dorme quando fica ocioso; o heartbeat do Socket.IO o mantém acordado enquanto alguém está conectado, mas uma consulta criada e abandonada some. O front mostra "Consulta não encontrada ou expirada".
+- O servidor precisa rodar com uma instância só. Mais de uma exigiria um armazenamento compartilhado (fora da fase 1).
+- A chave do médico não é autenticação: só impede que o paciente se passe pelo médico. Fechar a aba do médico perde a chave, e a saída é criar outra consulta.
+- O paciente que fecha a aba e reabre o link pode ver "sala cheia" por até 60 s. A tela explica que basta tentar de novo em cerca de 1 minuto.
+- Gatilho de revisão: autenticação real ou persistência (fora da fase 1) substituem a chave e o token.

@@ -17,7 +17,7 @@ A fase 1 é só a consulta por vídeo entre duas pessoas. Tudo que não serve a 
 
 **Entra na fase 1**
 
-- Login de demonstração: botões "Entrar como médico" e "Entrar como paciente", sem cadastro.
+- Login de demonstração: botão "Entrar como médico", sem cadastro. O paciente entra pelo link que o médico envia; não há botão "Entrar como paciente" (decisão E2 do [plano da Etapa 2](plano-etapa-2.md)).
 - Médico cria uma consulta e recebe um link para enviar ao paciente.
 - Tela de pré-chamada: preview da câmera, escolha de câmera e microfone, medidor de volume do microfone.
 - Sala de espera: o paciente aguarda, o médico é avisado e admite ou recusa.
@@ -162,11 +162,11 @@ São seis etapas, e cada uma termina com algo no ar. Uma etapa só está pronta 
 
 **Etapa 2 — Sinalização e sala de espera (3 a 4 dias)**
 
-- [ ] Schemas Zod dos eventos em `libs/shared/contracts`
-- [ ] Servidor Socket.IO com salas por consulta
-- [ ] REST: médico cria consulta e recebe o link do paciente
-- [ ] Sala de espera com admitir e recusar
-- [ ] Avisos com `aria-live` ("Paciente entrou na sala de espera")
+- [x] Schemas Zod dos eventos em `libs/shared/contracts`
+- [x] Servidor Socket.IO com salas por consulta
+- [x] REST: médico cria consulta e recebe o link do paciente
+- [x] Sala de espera com admitir e recusar
+- [x] Avisos com `aria-live` ("Paciente entrou na sala de espera")
 
 Plano detalhado: [plano da Etapa 2](plano-etapa-2.md).
 
@@ -205,7 +205,7 @@ O destaque é o teste E2E com dois navegadores na mesma chamada: ele prova que a
 | E2E            | Playwright                 | Médico e paciente em dois contextos do navegador, do link até a chamada conectada e encerrada |
 | Acessibilidade | @axe-core/playwright       | Cada tela sem violações críticas                                                              |
 
-Como rodar WebRTC no Playwright: abra o Chromium com as flags `--use-fake-ui-for-media-stream` e `--use-fake-device-for-media-stream`. Elas aceitam a permissão sozinhas e geram vídeo e áudio falsos. Para testar a reconexão, derrube a conexão do servidor de sinalização com `context.setOffline(true)` e verifique se a interface mostra "reconectando" e depois se recupera.
+Como rodar WebRTC no Playwright: abra o Chromium com as flags `--use-fake-ui-for-media-stream` e `--use-fake-device-for-media-stream`. Elas aceitam a permissão sozinhas e geram vídeo e áudio falsos. Para testar a reconexão, derrube a conexão do servidor de sinalização e verifique se a interface mostra "reconectando" e depois se recupera. `context.setOffline(true)` não fecha um WebSocket já aberto no Chromium; o E2E da Etapa 2 fecha o WebSocket pela própria página e recusa as novas requisições do Socket.IO enquanto a conexão está "cortada" (`apps/web-e2e/src/lobby-helpers.ts`).
 
 ## Deploy e CI/CD
 
@@ -231,7 +231,7 @@ Variáveis de ambiente: `VITE_SIGNALING_URL` no front; `CLOUDFLARE_TURN_KEY_ID`,
 
 ## Checklist de vitrine
 
-- [ ] Link da demo no topo, com instrução de uma linha: "abra em duas abas, entre como médico numa e como paciente na outra"
+- [ ] Link da demo no topo, com instrução de uma linha: "entre como médico e use 'Abrir como paciente em nova aba'"
 - [ ] GIF de 15 a 20 segundos: link → sala de espera → admitir → chamada conectada
 - [ ] Badges de CI, testes e deploy
 - [ ] Diagrama de arquitetura e diagrama de estados da chamada

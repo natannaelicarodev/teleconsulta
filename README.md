@@ -7,11 +7,20 @@ Plataforma de teleconsulta entre médico e paciente, com videochamada 1:1 feita 
 
 **Demo:** https://teleconsulta-8cv.pages.dev · **Sinalização:** https://signaling-production-ea1c8c28.up.railway.app/health (no plano gratuito o servidor dorme quando fica ocioso; a primeira requisição pode levar alguns segundos)
 
-> **Status:** Etapa 1 (pré-chamada) concluída. A próxima é a Etapa 2: sinalização e sala de espera.
+> **Status:** Etapas 1 (pré-chamada) e 2 (sinalização e sala de espera) concluídas. A próxima é a Etapa 3: chamada 1:1.
 
 > **Dados e LGPD:** só dados fictícios. Nada é gravado. Vídeo, áudio e chat vão direto entre os navegadores; o servidor nunca recebe mídia.
 
 ## O que já funciona
+
+**Sala de espera** ([início](https://teleconsulta-8cv.pages.dev)): entre como médico e use "Abrir como paciente em nova aba".
+
+- O médico cria a consulta e recebe o link do paciente, com "Copiar link". A chave do médico fica só na aba (`sessionStorage`), nunca na URL ([ADR 0009](docs/adr/0009-consultas-em-memoria-e-credenciais-da-sala.md)).
+- O paciente abre o link, digita um nome fictício, testa câmera e microfone e entra na sala de espera. O médico é avisado e admite ou recusa.
+- Se a conexão cai, os dois veem "Conexão perdida, tentando reconectar" e voltam sozinhos; o paciente mantém o lugar por 60 s.
+- O servidor gratuito dorme quando ocioso: depois de 2 s sem resposta, a tela mostra "Acordando o servidor" e tenta de novo sozinha por cerca de 1 minuto.
+- Avisos com `aria-live` em cada mudança (paciente entrou, admitido, recusado, conexão perdida).
+- Sinalização em Fastify + Socket.IO (`apps/signaling`), contratos em Zod validados nos dois lados (`libs/shared/contracts`) e a sala de espera numa máquina XState (`libs/web/call-machine`).
 
 **Pré-chamada** ([/pre-chamada](https://teleconsulta-8cv.pages.dev/pre-chamada)):
 
@@ -31,7 +40,7 @@ Toda a lógica de mídia fica em `libs/web/media`, sem React, e roda como um loo
 - **Validação manual** no Chrome do Windows, com hardware real (webcam Logi C270 e microfone USB Fifine).
 - **Ainda não validados:** Safari no macOS e no iOS, e Chrome no Android.
 
-Detalhes e resultado de cada item no [checklist de testes da Etapa 1](docs/testes-manuais/etapa-1.md).
+Detalhes e resultado de cada item nos checklists de testes da [Etapa 1](docs/testes-manuais/etapa-1.md) e da [Etapa 2](docs/testes-manuais/etapa-2.md).
 
 ## Stack
 
@@ -125,7 +134,7 @@ Fase 1, videochamada 1:1 ([plano completo](docs/plano-fase-1.md)):
 
 - [x] Etapa 0: fundação (monorepo, qualidade, CI, deploy preparado, ADRs)
 - [x] Etapa 1: pré-chamada (preview da câmera, escolha de dispositivos, medidor de volume, teste de microfone)
-- [ ] Etapa 2: sinalização e sala de espera
+- [x] Etapa 2: sinalização e sala de espera
 - [ ] Etapa 3: chamada 1:1 (perfect negotiation, XState, TURN)
 - [ ] Etapa 4: robustez (qualidade da conexão, reconexão, compartilhar tela, chat)
 - [ ] Etapa 5: vitrine (E2E completo, Lighthouse, axe, demo)

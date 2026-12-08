@@ -62,6 +62,12 @@ export interface LobbyContext {
   doctorKey: string | null;
   /** Patient: token to persist, so a reload keeps the seat. */
   participantToken: string | null;
+  /**
+   * The server confirmed the join on the current connection. False again
+   * when the connection drops, until the join sent on reconnection is
+   * confirmed. The UI shows "waiting for the doctor" only when true.
+   */
+  joined: boolean;
   /** Doctor: the patient in the waiting room or admitted, if any. */
   patient: LobbyPatient | null;
   /** Doctor: decision sent and not answered yet. */
@@ -193,14 +199,16 @@ export const lobbyMachine = setup({
       }
       const { ack } = event;
       return ack.role === 'patient'
-        ? { participantToken: ack.participantToken, error: null }
+        ? { participantToken: ack.participantToken, joined: true, error: null }
         : {
+            joined: true,
             patient: ack.patient,
             // A reconnection answers again: an unanswered decision is lost.
             pendingDecision: null,
           };
     }),
     assignJoinError: assign({
+      joined: false,
       error: ({ event }) => (event.type === 'JOIN_FAILED' ? event.error : null),
     }),
   },
@@ -217,6 +225,7 @@ export const lobbyMachine = setup({
     patient: null,
     pendingDecision: null,
     error: null,
+    joined: false,
     signalingConnection: input.client.getConnection(),
   }),
   invoke: {
@@ -227,7 +236,11 @@ export const lobbyMachine = setup({
   on: {
     HANG_UP: '.ended',
     CONNECTION_CHANGED: {
-      actions: assign({ signalingConnection: ({ event }) => event.connection }),
+      actions: assign({
+        signalingConnection: ({ event }) => event.connection,
+        joined: ({ context, event }) =>
+          event.connection === 'connected' ? context.joined : false,
+      }),
     },
     JOINED: { actions: 'assignJoined' },
     JOIN_FAILED: { actions: 'assignJoinError' },

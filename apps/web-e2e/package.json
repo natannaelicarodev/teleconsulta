@@ -5,11 +5,17 @@
   "nx": {
     "name": "web-e2e",
     "implicitDependencies": [
-      "web"
+      "web",
+      "signaling"
     ],
     "tags": [
       "scope:web",
       "type:e2e"
-    ]
+    ],
+    "targets": {
+      "e2e": {
+        "parallelism": true
+      }
+    }
   }
 }

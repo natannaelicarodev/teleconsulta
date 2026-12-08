@@ -318,6 +318,24 @@ describe('createSignalingClient', () => {
     expect(socket.sent).toHaveLength(2);
   });
 
+  it('a join() called from the failure listener already uses a new connection', async () => {
+    const { socket, client } = setup();
+    client.on((event) => {
+      if (event.type === 'join-failed') {
+        client.join(PATIENT_JOIN);
+      }
+    });
+    client.join(PATIENT_JOIN);
+    socket.serverConnects();
+    socket.lastSent().fail();
+    await settle();
+
+    expect(socket.connectCalls).toBe(2);
+    expect(socket.sent).toHaveLength(1);
+    socket.serverConnects();
+    expect(socket.sent).toHaveLength(2);
+  });
+
   it('never reports reconnecting when it dropped the connection itself', async () => {
     const { socket, client, events } = setup();
     client.join(PATIENT_JOIN);

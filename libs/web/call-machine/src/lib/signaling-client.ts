@@ -201,12 +201,13 @@ export function createSignalingClient(
      * Without a valid answer, the server may still have bound this
      * connection to the participant, and it refuses a second join on a bound
      * connection (`forbidden`). Closing it makes the next join() open a new
-     * one.
+     * one. The connection is closed before the failure is published, so a
+     * listener that calls join() right away already gets a new connection.
      */
     const failAndDropConnection = (error: SignalingError): void => {
-      fail(error);
       socket.disconnect();
       setConnection('idle');
+      fail(error);
     };
     if (!outcome.ok) {
       if (outcome.error !== 'disconnected') {

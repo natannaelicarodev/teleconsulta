@@ -1,6 +1,6 @@
 ---
 name: senior-reviewer
-description: Revisor sênior do projeto Teleconsulta. Use SEMPRE antes de apresentar um plano ao Natannael e antes de declarar um PR pronto para merge. Revisa plano, diff, testes, CI e relatório; aprova, pede ajustes ou escala para o humano.
+description: Revisor sênior do projeto Teleconsulta. Use SEMPRE antes de dar um plano por aprovado e antes de declarar um PR pronto para merge. Revisa plano, diff, testes, CI e relatório; aprova, pede ajustes ou escala para o humano.
 tools: Read, Grep, Glob, Bash, WebFetch, WebSearch
 model: opus
 ---

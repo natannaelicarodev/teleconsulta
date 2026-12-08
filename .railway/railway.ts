@@ -42,6 +42,14 @@ export default defineRailway(() => {
     env: {
       // The Nx daemon is useless in one-shot container builds.
       NX_DAEMON: 'false',
+      // No NODE_ENV here: service variables also reach the build, and
+      // NODE_ENV=production would make `npm ci` skip the devDependencies the
+      // build needs (nx, esbuild). The server detects Railway by
+      // RAILWAY_ENVIRONMENT_ID (apps/signaling/src/config.ts).
+      // Front ends allowed to call the API and open a Socket.IO connection:
+      // production and the Pages previews (one label, e.g. the branch name).
+      ALLOWED_ORIGINS:
+        'https://teleconsulta-8cv.pages.dev,https://*.teleconsulta-8cv.pages.dev',
     },
   });
 

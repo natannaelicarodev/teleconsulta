@@ -1,7 +1,8 @@
 #!/usr/bin/env tsx
 // @nx-target-name: serve
+import { parseAllowedOrigins } from './allowed-origins';
 import { buildApp } from './app';
-import { parsePort } from './config';
+import { isProductionEnvironment, parsePort } from './config';
 
 // 0.0.0.0 is required in containers (Railway): 'localhost' would only
 // accept connections from inside the container itself.
@@ -9,7 +10,13 @@ const HOST = '0.0.0.0';
 
 async function start(): Promise<void> {
   const port = parsePort(process.env['PORT']);
-  const app = buildApp({ logger: true });
+  // Fails fast: in production (NODE_ENV=production or on Railway) a missing
+  // ALLOWED_ORIGINS stops the server instead of silently allowing only
+  // localhost.
+  const isAllowedOrigin = parseAllowedOrigins(process.env['ALLOWED_ORIGINS'], {
+    production: isProductionEnvironment(process.env),
+  });
+  const app = buildApp({ logger: true, isAllowedOrigin });
 
   // Graceful shutdown: Railway sends SIGTERM on redeploy; Ctrl+C sends
   // SIGINT. close() stops accepting connections and runs onClose hooks.

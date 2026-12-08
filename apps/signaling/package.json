@@ -27,7 +27,9 @@
               ".js": ".js"
             }
           },
-          "thirdParty": false
+          "thirdParty": false,
+          "skipTypeCheck": true,
+          "declaration": false
         },
         "configurations": {
           "development": {},
@@ -92,6 +94,8 @@
   },
   "dependencies": {
     "@teleconsulta/contracts": "*",
-    "fastify": "5.12.8"
+    "fastify": "5.12.8",
+    "@fastify/cors": "11.4.3",
+    "socket.io": "4.8.4"
   }
 }

@@ -58,6 +58,7 @@
     "nx": "24.1.1",
     "prettier": "3.10.2",
     "railway": "3.20.3",
+    "socket.io-client": "4.8.4",
     "tailwindcss": "4.3.5",
     "tslib": "2.9.1",
     "tsx": "4.23.15",
@@ -90,6 +91,9 @@
     },
     "eslint-plugin-react": {
       "eslint": "$eslint"
+    },
+    "engine.io-client": {
+      "ws": "8.23.1"
     }
   }
 }

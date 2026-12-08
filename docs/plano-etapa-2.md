@@ -154,6 +154,13 @@ Arquivos (principais): `apps/web/src/app/routes.tsx`, `main.tsx` (QueryClientPro
   - Join sem resposta válida (`timeout`, `invalid-response`, ack de outro papel) fecha a conexão e o estado volta a `idle`: o servidor pode já ter ligado o participante a ela e recusa um segundo join na mesma conexão (`forbidden`). O próximo `join()` abre uma conexão nova. Join recusado pelo servidor mantém a conexão (nada foi ligado).
   - O adaptador `createSocketIoSocket` (socket.io-client real) não tem teste de unidade; a cobertura dele é o E2E do PR 4 contra o signaling real.
   - Os eventos `signal:*` e `call:end` ficam para a Etapa 3 (WebRTC); o cliente desta etapa só trata a sala de espera e `peer:left`.
+- PR 4 (o que mudou em relação ao texto acima, conferido na revisão do PR 4):
+  - `context.setOffline` de fato não fechou o WebSocket aberto, e `page.routeWebSocket` com `close()` também não chegou ao socket.io-client da página. O E2E usa `controlSignalingNetwork` (`apps/web-e2e/src/lobby-helpers.ts`): guarda os WebSockets da página (`addInitScript`), espera o upgrade do Socket.IO terminar (WebSocket aberto e nenhum long-polling pendente), fecha o WebSocket pela página e recusa as novas requisições do Socket.IO até `restore()`. 10 execuções seguidas: 10 passaram.
+  - NVDA real para a sala de espera fica manual (`docs/testes-manuais/etapa-2.md`, seção B): os avisos vêm da ação da outra pessoa e o Guidepup só grava a fala durante um comando dele. Leitor virtual cobre os anúncios em todo PR.
+  - `VITE_SIGNALING_URL` é validada por `new URL` em `apps/web/src/lib/signaling-url.ts`, sem Zod: o `apps/web` não declara `zod`, e o mesmo arquivo roda no `vite.config.mts`.
+  - `apps/web/package.json` ganhou `"type": "module"`: sem isso, o Vite avisava que importar `src/lib/signaling-url` no config não funcionará com o carregador nativo de config.
+  - Anúncio extra para o médico: "Entrada do paciente recusada" depois de "Recusar" (sem ele, a região ficaria com o último aviso).
+  - A trava do `VITE_SIGNALING_URL` também está descrita em `docs/deploy/cloudflare-pages.md`, com o passo de criar a variável de repositório.
 - PR 4: `context.setOffline` pode não fechar um WebSocket já aberto no Chromium. Provar que "Conexão perdida, tentando reconectar" aparece de fato; se não aparecer, usar `page.routeWebSocket` para fechar a conexão. Rodar o spec 10 vezes seguidas e mostrar o resultado no PR.
 
 ## Revisão do senior-reviewer

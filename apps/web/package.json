@@ -37,6 +37,8 @@
     ]
   },
   "dependencies": {
+    "@teleconsulta/call-machine": "*",
+    "@teleconsulta/contracts": "*",
     "@teleconsulta/media": "*"
   }
 }

@@ -41,6 +41,12 @@
   "references": [
     {
       "path": "../../libs/web/media/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/shared/contracts/tsconfig.lib.json"
+    },
+    {
+      "path": "../../libs/web/call-machine/tsconfig.lib.json"
     }
   ]
 }

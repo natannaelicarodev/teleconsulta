@@ -16,8 +16,15 @@ O plano completo está em `docs/plano-fase-1.md` (escopo, arquitetura, protocolo
 
 ## Papéis
 
-- **Eu (Natannael) decido a arquitetura.** Você propõe; eu aprovo.
-- Antes de qualquer mudança com mais de um arquivo, apresente um plano curto: arquivos afetados, abordagem e trade-offs. Espere minha aprovação.
+- **Decisões de arquitetura fora do plano ou dos ADRs são minhas (Natannael).** O revisor as escala para mim; o resto dos planos ele aprova.
+- Antes de qualquer mudança com mais de um arquivo, prepare um plano curto: arquivos afetados, abordagem e trade-offs.
+- **Revisor automático:** antes de me apresentar um plano e antes de declarar um PR pronto, chame o subagente `senior-reviewer` (`.claude/agents/senior-reviewer.md`). Conforme a resposta:
+  - **AJUSTES:** corrija e peça nova revisão, até APROVADO, sem me chamar no meio.
+  - **APROVADO:** abra ou atualize o PR e só então me avise, com link, resumo e os testes manuais que ele listar.
+  - **ESCALAR PARA O HUMANO:** pare e me traga a decisão com as opções.
+- Planos aprovados pelo revisor não precisam da minha aprovação, exceto o que ele escala.
+- Commit e push são permitidos em branches `feat/`, `fix/`, `chore/`, `docs/`, `test/` e `ci/`, nunca na `main`. Merge e aprovação de PR continuam sendo só meus.
+- Se o `senior-reviewer` não estiver disponível na sessão, me avise. Nunca simule a revisão.
 - Não adicione dependências novas sem perguntar e explicar por quê. Versões exatas (`.npmrc` tem `save-exact=true`); confira a versão estável com `npm view <pacote> version`.
 - Quando usar um conceito de WebRTC (SDP, ICE, perfect negotiation, getStats), explique em 2 ou 3 frases o que o código faz. Preciso entender tudo para explicar numa entrevista.
 
@@ -128,11 +135,11 @@ Regras:
 
 ## Git
 
-- A partir da Etapa 1: uma tarefa por branch (`feat/<descricao-curta>` ou `fix/<descricao-curta>`), PR para a `main` e merge só com o CI verde. Nada direto na `main`.
+- A partir da Etapa 1: uma tarefa por branch (`<tipo>/<descricao-curta>`, com tipo `feat`, `fix`, `chore`, `docs`, `test` ou `ci`), PR para a `main` e merge só com o CI verde. Nada direto na `main`.
 - Conventional Commits com escopo opcional da lista do `commitlint.config.mjs`: `web`, `web-e2e`, `signaling`, `contracts`, `webrtc`, `media`, `call-machine`, `ci`, `deps`, `docs`, `repo`. Ex.: `feat(web): add screen sharing`.
 - O título do PR vira o commit do squash e é validado pelo commitlint no CI (check `Conventional Commits title`).
 - Actions do GitHub fixadas por SHA com comentário da versão; o Dependabot (`github-actions` e a imagem do Playwright, mensal) atualiza.
-- Commits pequenos. Não faça commit nem push sem eu pedir. Não pule hooks (`--no-verify`).
+- Commits pequenos. Commit e push sem pedir só nas branches da seção "Papéis" (`feat/`, `fix/`, `chore/`, `docs/`, `test/`, `ci/`); nunca na `main`. Não pule hooks (`--no-verify`).
 
 ## Dados e LGPD
 

@@ -17,7 +17,6 @@ O Railway **não lê** `.railway/` durante o deploy. O arquivo só tem efeito qu
 | Healthcheck                               | `/health`                                                                                                                                                                                                        |
 | Dormir quando ocioso (`sleepApplication`) | `true`: o plano Free é serverless. O front trata o "acordando o servidor" (Etapa 2).                                                                                                                             |
 | Variável `NX_DAEMON`                      | `false`                                                                                                                                                                                                          |
-| Variável `NODE_ENV`                       | `production`: o Railway não garante essa variável, e o servidor só exige `ALLOWED_ORIGINS` em produção                                                                                                           |
 | Variável `ALLOWED_ORIGINS`                | `https://teleconsulta-8cv.pages.dev,https://*.teleconsulta-8cv.pages.dev`: origens do front que podem chamar a API e abrir o Socket.IO (produção e previews do Pages). Sem ela, em produção, o servidor não sobe |
 | Wait for CI (`source.checkSuites`)        | `true`                                                                                                                                                                                                           |
 | Watch paths (`build.watchPatterns`)       | `apps/signaling/**`, `libs/shared/**`, `package.json`, `package-lock.json`, `nx.json`, `tsconfig.base.json`, `.nvmrc`, `.npmrc`                                                                                  |
@@ -61,13 +60,15 @@ Antes de começar, o repositório precisa estar no GitHub com o CI rodando na `m
 
 ## Depois de mudar o `railway.ts`
 
-O merge na `main` não aplica o arquivo. Depois do merge, rode na raiz:
+O merge na `main` não aplica o arquivo: rode `plan` e `apply` à mão, na raiz. Quando o PR traz uma variável de que o código novo depende (como `ALLOWED_ORIGINS` na Etapa 2), faça isso **logo antes do merge**, com o `railway.ts` da branch: a variável nova não afeta a versão atual do servidor, e o deploy do merge já sobe com ela.
 
 ```bash
 railway config plan
 ```
 
-Confira que as diferenças são só as do PR (por exemplo, `NODE_ENV` e `ALLOWED_ORIGINS` na Etapa 2) e então rode `railway config apply`. Se a variável `ALLOWED_ORIGINS` faltar em produção, o servidor para na subida com `ALLOWED_ORIGINS is required in production`: é proposital, para nunca aceitar só `localhost` em silêncio.
+Confira que as diferenças são só as do PR (na Etapa 2, só `ALLOWED_ORIGINS`) e então rode `railway config apply`. Se a variável `ALLOWED_ORIGINS` faltar no Railway, o servidor para na subida com `ALLOWED_ORIGINS is required in production`: é proposital, para nunca aceitar só `localhost` em silêncio. O servidor reconhece que está no Railway pela variável `RAILWAY_ENVIRONMENT_ID`, que o próprio Railway injeta.
+
+Não defina `NODE_ENV` nas variáveis do serviço: elas também valem durante o build, e com `NODE_ENV=production` o `npm ci` deixa de fora as `devDependencies` de que o build precisa (`nx`, `esbuild`).
 
 ## Como saber se está sincronizado
 

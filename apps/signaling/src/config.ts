@@ -19,3 +19,21 @@ export function parsePort(value: string | undefined): number {
 
   return port;
 }
+
+/**
+ * Production means NODE_ENV=production or running on Railway, which injects
+ * RAILWAY_ENVIRONMENT_ID into every service. Railway is detected directly so
+ * the startup checks (ALLOWED_ORIGINS) do not depend on whoever sets
+ * NODE_ENV. NODE_ENV is deliberately not set in .railway/railway.ts: service
+ * variables also reach the build, and NODE_ENV=production there would make
+ * `npm ci` skip the devDependencies the build needs (nx, esbuild).
+ */
+export function isProductionEnvironment(
+  env: Record<string, string | undefined>,
+): boolean {
+  const railwayEnvironmentId = env['RAILWAY_ENVIRONMENT_ID'];
+  return (
+    env['NODE_ENV'] === 'production' ||
+    (railwayEnvironmentId !== undefined && railwayEnvironmentId.trim() !== '')
+  );
+}

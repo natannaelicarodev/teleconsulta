@@ -536,9 +536,24 @@ describe('signal relay', () => {
 
 describe('origin check', () => {
   it('refuses a WebSocket from an origin outside the list', async () => {
-    await expect(
-      connectClient('https://teleconsulta-8cv.pages.dev.evil.com'),
-    ).rejects.toThrow();
+    // Control: the same server accepts the listed origin, so the refusal
+    // below is the origin check and not a server that is down.
+    const allowed = await connectClient(ORIGIN);
+    expect(allowed.connected).toBe(true);
+
+    const error = await connectClient(
+      'https://teleconsulta-8cv.pages.dev.evil.com',
+    ).then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+    // connect_error from the transport: allowRequest refused the handshake,
+    // so the upgrade got an HTTP error instead of 101 Switching Protocols.
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe('websocket error');
+    expect(
+      (error as { description?: { message?: string } }).description?.message,
+    ).toBe('Unexpected server response: 400');
   });
 });
 

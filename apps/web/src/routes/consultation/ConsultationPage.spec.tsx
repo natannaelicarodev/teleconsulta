@@ -1,0 +1,207 @@
+import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { SignalingClientEvent } from '@teleconsulta/call-machine';
+import { loadParticipantToken } from '@/features/consultations/consultation-storage';
+import { ROOM_FULL_MESSAGE } from '@/features/lobby/lobby-error-messages';
+import { awakeServer, stubFetch } from '@/test-utils/fake-fetch';
+import type { FakeSignalingClient } from '@/test-utils/fake-signaling';
+import { renderApp } from '@/test-utils/render-app';
+
+const CONSULTATION_ID = '0b9f3c1e-6d2a-4f3b-9c8d-1e2f3a4b5c6d';
+const OTHER_ID = '7d4c2b1a-9e8f-4a3b-8c2d-1f0e9d8c7b6a';
+const TOKEN = 't'.repeat(43);
+
+const joined = (
+  status: 'waiting' | 'admitted' = 'waiting',
+): SignalingClientEvent => ({
+  type: 'joined',
+  ack: { ok: true, role: 'patient', participantToken: TOKEN, status },
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  sessionStorage.clear();
+});
+
+async function openConsultation(options?: { strict?: boolean }) {
+  stubFetch(awakeServer([CONSULTATION_ID]));
+  const app = renderApp(`/consulta/${CONSULTATION_ID}`, options);
+  await screen.findByRole('textbox', { name: 'Seu nome' });
+  return app;
+}
+
+function emit(client: FakeSignalingClient, event: SignalingClientEvent) {
+  act(() => client.emit(event));
+}
+
+async function joinAs(name: string) {
+  const input = screen.getByRole('textbox', { name: 'Seu nome' });
+  await userEvent.clear(input);
+  await userEvent.type(input, name);
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Entrar na sala de espera' }),
+  );
+}
+
+describe('ConsultationPage (patient)', () => {
+  it('says when the consultation does not exist', async () => {
+    stubFetch(awakeServer([CONSULTATION_ID]));
+    const { signaling } = renderApp(`/consulta/${OTHER_ID}`);
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: 'Consulta não encontrada ou expirada',
+      }),
+    ).toBeTruthy();
+    expect(signaling.clients).toHaveLength(0);
+  });
+
+  it('treats a malformed id as not found, without asking the server', () => {
+    const calls = stubFetch(awakeServer([]));
+    renderApp('/consulta/123');
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Consulta não encontrada ou expirada',
+      }),
+    ).toBeTruthy();
+    expect(calls).toHaveLength(0);
+  });
+
+  it('joins with the name, waits, and connects when admitted', async () => {
+    const { signaling } = await openConsultation();
+    const client = signaling.latest();
+    expect(client.url).toBe('http://signaling.test');
+
+    await joinAs('Maria Exemplo');
+    expect(client.joins).toEqual([
+      {
+        consultationId: CONSULTATION_ID,
+        role: 'patient',
+        displayName: 'Maria Exemplo',
+      },
+    ]);
+    expect(screen.getByText('Entrando na sala de espera…')).toBeTruthy();
+
+    emit(client, { type: 'connection', connection: 'connected' });
+    emit(client, joined());
+    expect(screen.getByText('Aguardando o médico admitir você')).toBeTruthy();
+    expect(loadParticipantToken(CONSULTATION_ID)).toBe(TOKEN);
+
+    emit(client, { type: 'admitted' });
+    expect(screen.getByText('Conectando…')).toBeTruthy();
+  });
+
+  it('refuses an empty name, focusing the field with the error', async () => {
+    const { signaling } = await openConsultation();
+    await joinAs('   ');
+    const input = screen.getByRole('textbox', { name: 'Seu nome' });
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(input);
+    expect(input.getAttribute('aria-describedby')).toBeTruthy();
+    expect(
+      screen.getByText(/Digite um nome com até 60 caracteres/),
+    ).toBeTruthy();
+    expect(signaling.latest().joins).toEqual([]);
+  });
+
+  it('room-full: explains the 60 s reservation and "Tentar de novo" joins again', async () => {
+    const { signaling } = await openConsultation();
+    const client = signaling.latest();
+    await joinAs('Maria Exemplo');
+    emit(client, { type: 'join-failed', error: 'room-full' });
+
+    expect(
+      screen.getByText(ROOM_FULL_MESSAGE).closest('[role="alert"]'),
+    ).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Tentar de novo' }),
+    );
+    expect(client.joins).toHaveLength(2);
+    expect(screen.queryByText(ROOM_FULL_MESSAGE)).toBeNull();
+  });
+
+  it('denied: own screen with the focus on its title', async () => {
+    const { signaling } = await openConsultation();
+    const client = signaling.latest();
+    await joinAs('Maria Exemplo');
+    emit(client, joined());
+    emit(client, { type: 'denied' });
+
+    const title = screen.getByRole('heading', {
+      level: 1,
+      name: 'Entrada recusada',
+    });
+    expect(document.activeElement).toBe(title);
+    expect(client.closed).toBe(true);
+  });
+
+  it('shows "Conexão perdida, tentando reconectar" only while reconnecting', async () => {
+    const { signaling } = await openConsultation();
+    const client = signaling.latest();
+    await joinAs('Maria Exemplo');
+    emit(client, { type: 'connection', connection: 'connected' });
+    emit(client, joined());
+
+    emit(client, { type: 'connection', connection: 'reconnecting' });
+    expect(
+      screen.getByText('Conexão perdida, tentando reconectar…'),
+    ).toBeTruthy();
+    expect(screen.getByText('Entrando na sala de espera…')).toBeTruthy();
+
+    emit(client, { type: 'connection', connection: 'connected' });
+    emit(client, joined());
+    expect(
+      screen.queryByText('Conexão perdida, tentando reconectar…'),
+    ).toBeNull();
+    expect(screen.getByText('Aguardando o médico admitir você')).toBeTruthy();
+  });
+
+  it('after a reload, joins with the saved token and name, so the seat is kept', async () => {
+    const first = await openConsultation();
+    await joinAs('Maria Exemplo');
+    emit(first.signaling.latest(), joined());
+    first.unmount();
+
+    const second = await openConsultation();
+    expect(
+      (screen.getByRole('textbox', { name: 'Seu nome' }) as HTMLInputElement)
+        .value,
+    ).toBe('Maria Exemplo');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Entrar na sala de espera' }),
+    );
+    expect(second.signaling.latest().joins).toEqual([
+      {
+        consultationId: CONSULTATION_ID,
+        role: 'patient',
+        displayName: 'Maria Exemplo',
+        participantToken: TOKEN,
+      },
+    ]);
+  });
+
+  it('leaving the page closes the client and removes its listeners', async () => {
+    const { signaling, unmount } = await openConsultation();
+    const client = signaling.latest();
+    expect(client.listenerCount()).toBe(1);
+    unmount();
+    expect(client.closed).toBe(true);
+    expect(client.listenerCount()).toBe(0);
+  });
+
+  it("StrictMode's double mount leaves one open client, and none after leaving", async () => {
+    const { signaling, unmount } = await openConsultation({ strict: true });
+    await waitFor(() =>
+      expect(signaling.clients.filter((c) => !c.closed)).toHaveLength(1),
+    );
+    for (const client of signaling.clients.filter((c) => c.closed)) {
+      expect(client.listenerCount()).toBe(0);
+    }
+    unmount();
+    for (const client of signaling.clients) {
+      expect(client.closed).toBe(true);
+      expect(client.listenerCount()).toBe(0);
+    }
+  });
+});

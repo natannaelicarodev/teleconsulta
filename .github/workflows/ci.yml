@@ -159,7 +159,16 @@ jobs:
 
       - run: npm ci
 
-      - run: npx nx build web
+      - name: Build web (public signaling URL)
+        env:
+          # Repository variable (Settings > Secrets and variables > Actions >
+          # Variables), passed through env, never interpolated into the script.
+          VITE_SIGNALING_URL: ${{ vars.VITE_SIGNALING_URL }}
+          # Only here: vite.config.mts fails the build when VITE_SIGNALING_URL
+          # is missing or points to localhost. The CI build, npm run verify
+          # and local builds do not set it and fall back to localhost:3000.
+          REQUIRE_PUBLIC_SIGNALING_URL: 'true'
+        run: npx nx build web
 
       - name: Fail if the working tree is dirty (before deploy)
         run: |

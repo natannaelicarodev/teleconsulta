@@ -124,16 +124,19 @@ Esse é o fluxo do paciente. O médico pula a sala de espera: ao admitir o pacie
 
 O servidor só repassa mensagens e controla a sala de espera; vídeo, áudio e chat vão direto entre os navegadores. Todo evento tem um schema Zod em `libs/shared/contracts`, validado nos dois lados.
 
-| Evento                            | Direção                          | Dados                                   | Quando                                    |
-| --------------------------------- | -------------------------------- | --------------------------------------- | ----------------------------------------- |
-| `consultation:join`               | cliente → servidor               | `consultationId`, `role`, `displayName` | Ao entrar na sala de espera ou na chamada |
-| `lobby:patient-waiting`           | servidor → médico                | `patientName`                           | Paciente chegou na sala de espera         |
-| `lobby:admit` / `lobby:deny`      | médico → servidor                | `consultationId`                        | Médico decide                             |
-| `lobby:admitted` / `lobby:denied` | servidor → paciente              | —                                       | Resposta ao paciente                      |
-| `signal:description`              | cliente ↔ cliente (via servidor) | `RTCSessionDescriptionInit`             | Oferta e resposta SDP                     |
-| `signal:candidate`                | cliente ↔ cliente (via servidor) | `RTCIceCandidateInit`                   | Cada candidato ICE encontrado             |
-| `peer:left`                       | servidor → cliente               | `reason`                                | O outro lado saiu ou caiu                 |
-| `call:end` / `call:ended`         | cliente → servidor → outro       | `duration`                              | Alguém encerrou                           |
+| Evento                            | Direção                          | Dados                                                                                       | Ack                                                                                 | Quando                                                        |
+| --------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `consultation:join`               | cliente → servidor               | `consultationId`, `role`, `displayName`; médico: `doctorKey`; paciente: `participantToken?` | paciente: `{ ok, role, participantToken, status }`; médico: `{ ok, role, patient }` | Ao entrar na sala de espera ou na chamada, e a cada reconexão |
+| `lobby:patient-waiting`           | servidor → médico                | `patientName`                                                                               | —                                                                                   | Paciente chegou (ou voltou) à sala de espera                  |
+| `lobby:patient-returned`          | servidor → médico                | `patientName`                                                                               | —                                                                                   | O paciente admitido caiu e voltou dentro da reserva de 60 s   |
+| `lobby:admit` / `lobby:deny`      | médico → servidor                | `consultationId`                                                                            | `{ ok }`                                                                            | Médico decide                                                 |
+| `lobby:admitted` / `lobby:denied` | servidor → paciente              | —                                                                                           | —                                                                                   | Resposta ao paciente                                          |
+| `signal:description`              | cliente ↔ cliente (via servidor) | `type` (`offer` ou `answer`), `sdp`                                                         | `{ ok }`                                                                            | Oferta e resposta SDP                                         |
+| `signal:candidate`                | cliente ↔ cliente (via servidor) | `RTCIceCandidateInit`                                                                       | `{ ok }`                                                                            | Cada candidato ICE encontrado                                 |
+| `peer:left`                       | servidor → cliente               | `reason`                                                                                    | —                                                                                   | O outro lado saiu ou caiu                                     |
+| `call:end` / `call:ended`         | cliente → servidor → outro       | `duration`                                                                                  | `{ ok }`                                                                            | Alguém encerrou                                               |
+
+Todo evento do cliente recebe um ack: `{ ok: true }` ou `{ ok: false, error }`, com `error` entre `invalid-payload`, `not-found`, `forbidden`, `room-full` e `not-admitted`. A `doctorKey` (devolvida pelo `POST /consultations`) prova o papel de médico, e o `participantToken` (devolvido no ack do primeiro join do paciente) permite retomar o lugar depois de uma reconexão. O ack de sucesso do join diz em que ponto a sala está: para o paciente, `status` (`waiting` ou `admitted`); para o médico, `patient` (`null` ou `{ name, status }`), o que cobre o médico que entra depois ou recarrega a página. Detalhes e regras de retorno à sala no [ADR 0009](adr/0009-consultas-em-memoria-e-credenciais-da-sala.md). O `rollback` do perfect negotiation é local e não passa pelo servidor.
 
 O chat não passa pelo servidor: usa um `RTCDataChannel` dentro da própria conexão P2P. As credenciais TURN são geradas pelo servidor com validade curta (`GET /ice-servers`) e nunca ficam fixas no front.
 
@@ -165,10 +168,12 @@ São seis etapas, e cada uma termina com algo no ar. Uma etapa só está pronta 
 - [ ] Sala de espera com admitir e recusar
 - [ ] Avisos com `aria-live` ("Paciente entrou na sala de espera")
 
+Plano detalhado: [plano da Etapa 2](plano-etapa-2.md).
+
 **Etapa 3 — Chamada 1:1 (4 a 5 dias)**
 
 - [ ] `libs/web/webrtc` com o padrão perfect negotiation
-- [ ] Máquina de estados da chamada em XState, com testes de cada transição
+- [ ] Máquina de estados da chamada em XState, com testes de cada transição (a parte da sala de espera, `preCall → lobby → connecting | denied`, foi antecipada para a Etapa 2; ver [plano da Etapa 2](plano-etapa-2.md))
 - [ ] Ligar e desligar microfone e câmera, encerrar a chamada
 - [ ] TURN configurado e endpoint `/ice-servers` com credencial temporária
 - [ ] Testar chamada entre redes diferentes (Wi-Fi × 4G)

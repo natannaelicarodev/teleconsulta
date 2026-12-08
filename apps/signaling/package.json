@@ -27,7 +27,9 @@
               ".js": ".js"
             }
           },
-          "thirdParty": false
+          "thirdParty": false,
+          "skipTypeCheck": true,
+          "declaration": false
         },
         "configurations": {
           "development": {},

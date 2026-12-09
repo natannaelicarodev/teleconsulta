@@ -510,7 +510,7 @@ describe('signal relay', () => {
     ).toEqual({ ok: false, error: 'not-admitted' });
   });
 
-  it('relays descriptions, candidates and call:end to the other side only', async () => {
+  it('relays descriptions, candidates and the call:ended to the other side only', async () => {
     const { doctor, patient } = await admitted();
     const doctorEcho = record(doctor, 'signal:description');
 

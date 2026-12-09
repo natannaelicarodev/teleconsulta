@@ -14,7 +14,7 @@ Com duas pessoas, a mídia pode ir direto entre os navegadores (P2P). Não preci
 - Usar a API nativa do navegador: `RTCPeerConnection`, `RTCDataChannel` e `getStats`.
 - Implementar o padrão _perfect negotiation_ em `libs/web/webrtc`, uma lib sem React.
 - A sinalização fica num servidor próprio (Fastify + Socket.IO), que só repassa mensagens. Ele nunca recebe mídia.
-- STUN/TURN da Cloudflare, com credenciais temporárias geradas no servidor.
+- STUN/TURN da Cloudflare, com credenciais temporárias geradas no servidor. (TURN trocado pela Metered, com credencial compartilhada e rotação: [ADR 0011](0011-credenciais-turn.md).)
 - Nenhum SDK de vídeo é permitido (regra no `CLAUDE.md`).
 
 ## Consequências

@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chamada (desktop) — Teleconsulta</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">
+      /** @type {import('tailwindcss').Config} */
+      globalThis.tailwind = globalThis.tailwind || {};
+      globalThis.tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              background: '#F8FAF9',
+              'on-background': '#1E293B',
+              surface: '#FFFFFF',
+              'on-surface': '#1E293B',
+              'surface-subtle': '#E8F3F0',
+              'on-surface-subtle': '#131D1C',
+              'surface-muted': '#D9E5E2',
+              'on-surface-muted': '#3E4947',
+              primary: '#0F766E',
+              'on-primary': '#FFFFFF',
+              'primary-hover': '#00504A',
+              'on-primary-hover': '#FFFFFF',
+              'primary-container': '#E8F3F0',
+              'on-primary-container': '#003733',
+              destructive: '#B91C1C',
+              'on-destructive': '#FFFFFF',
+              'destructive-container': '#FFEDEA',
+              'on-destructive-container': '#93000B',
+              outline: '#BDC9C6',
+              'outline-strong': '#889391',
+              'focus-ring': '#0F766E',
+              'video-surface': '#111C2D',
+              'on-video-surface': '#F8FAF9',
+              'call-background': '#0B1215',
+              'call-surface': '#162026',
+              'on-call-surface': '#F8FAF9',
+              'call-border': '#2B3A42',
+              'warning-container': '#FEF3C7',
+              'on-warning-container': '#78350F',
+              'warning-border': '#D97706',
+            },
+            borderRadius: {
+              sm: '4px',
+              DEFAULT: '8px',
+              md: '8px',
+              lg: '12px',
+              full: '9999px',
+            },
+            spacing: {
+              'gutter-xs': '4px',
+              'gutter-sm': '8px',
+              'gutter-md': '16px',
+              'gutter-lg': '24px',
+              'gutter-xl': '32px',
+              section: '48px',
+              'page-margin': '20px',
+            },
+            fontFamily: {
+              display: ['"Atkinson Hyperlegible Next"', 'sans-serif'],
+              headline: ['"Atkinson Hyperlegible Next"', 'sans-serif'],
+              title: ['"Lexend"', 'sans-serif'],
+              body: ['"Lexend"', 'sans-serif'],
+              label: ['"Lexend"', 'sans-serif'],
+              mono: ['"Red Hat Mono"', 'monospace'],
+            },
+            fontSize: {
+              'display-lg': [
+                '40px',
+                {
+                  lineHeight: '48px',
+                  letterSpacing: '-0.5px',
+                  fontWeight: '700',
+                },
+              ],
+              'display-lg-mobile': [
+                '28px',
+                {
+                  lineHeight: '34px',
+                  letterSpacing: '-0.25px',
+                  fontWeight: '700',
+                },
+              ],
+              'headline-lg': [
+                '28px',
+                {
+                  lineHeight: '36px',
+                  letterSpacing: '-0.25px',
+                  fontWeight: '700',
+                },
+              ],
+              'headline-md': [
+                '22px',
+                { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' },
+              ],
+              'title-md': [
+                '16px',
+                { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' },
+              ],
+              'body-lg': [
+                '18px',
+                { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' },
+              ],
+              'body-md': [
+                '16px',
+                { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' },
+              ],
+              'body-sm': [
+                '14px',
+                { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' },
+              ],
+              'label-lg': [
+                '15px',
+                { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' },
+              ],
+              'label-md': [
+                '14px',
+                { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' },
+              ],
+              'label-sm': [
+                '12px',
+                {
+                  lineHeight: '16px',
+                  letterSpacing: '0.1px',
+                  fontWeight: '500',
+                },
+              ],
+              'mono-sm': [
+                '13px',
+                { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' },
+              ],
+            },
+            transitionDuration: {
+              'state-change': '150ms',
+              'surface-enter': '200ms',
+            },
+            transitionDelay: {
+              'state-change': '0ms',
+              'surface-enter': '0ms',
+            },
+            transitionTimingFunction: {
+              'state-change': 'ease-out',
+              'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+            },
+          },
+        },
+      };
+      if (typeof module !== 'undefined')
+        module.exports = globalThis.tailwind.config;
+    </script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@600;700&amp;family=Lexend:wght@400;500;600&amp;family=Red+Hat+Mono:wght@400&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block"
+      rel="stylesheet"
+    />
+    <style>
+      .material-symbols-outlined,
+      .material-symbols-rounded,
+      .material-symbols-sharp,
+      .material-icons {
+        display: inline-block;
+        width: 1em;
+        height: 1em;
+        line-height: 1 !important;
+        box-sizing: content-box;
+        overflow: hidden;
+        white-space: nowrap;
+        direction: ltr;
+        vertical-align: middle;
+      }
+    </style>
+  </head>
+  <body class="bg-call-background text-on-call-surface font-body antialiased">
+    <div
+      class="min-h-[1024px] flex flex-col justify-between gap-gutter-md p-gutter-md sm:p-gutter-lg"
+      data-stitch-vh="min-h-[1024px]===min-h-screen"
+    >
+      <!-- Remote video fills most of the screen -->
+      <main
+        class="flex-1 relative w-full rounded border border-call-border bg-video-surface overflow-hidden min-h-[560px]"
+      >
+        <img
+          src="https://lh3.googleusercontent.com/aida/ALJJyrDOd-_0zQrP3kZUC_ooya8LlmH6uo6XjM-2cSmC9J0UGsVPwSj6NtYmiAzINP6r4a5quxVYqLjd-TWxFuexkntMO6NGjQaJSHZaTi_wauPdJYG_tPlO_xgoPjV2Ale8Hr7NcDZAWm6fxX7BM_K-ou8M_Mdz-IoRewFh2RSKzC1p_AfBh6OmtCZbfBxvBKKrw6oNnhpNo4jOdoj__HfqypImFxuLkfZkhrfq4BhMCjd3FFIBFBMlTN6I6Bjv2UHhD4k"
+          alt="Vídeo remoto de Lyara"
+          class="w-full h-full object-cover min-h-[560px]"
+        />
+
+        <!-- Top-left: participant name and call duration -->
+        <div
+          class="absolute top-gutter-md left-gutter-md z-10 flex items-center gap-gutter-sm rounded bg-call-background border border-call-border px-gutter-md py-gutter-xs"
+        >
+          <span
+            data-design-text-token="label-md"
+            class="font-body text-label-md text-on-call-surface"
+            >Lyara</span
+          >
+          <span class="text-on-call-surface opacity-50" aria-hidden="true"
+            >•</span
+          >
+          <span
+            data-design-text-token="mono-sm"
+            class="font-mono text-mono-sm text-on-call-surface tabular-nums"
+            >12:04</span
+          >
+        </div>
+
+        <!-- Bottom-right: small mirrored local video tile -->
+        <div
+          class="absolute bottom-gutter-md right-gutter-md z-10 w-44 sm:w-56 aspect-video rounded border border-call-border bg-video-surface overflow-hidden"
+        >
+          <img
+            src="https://lh3.googleusercontent.com/aida/ALJJyrBsykfCJ-WpULJz7A3FSYMxNiR5M419Zx-bdVUamvK6lRyrQ0NVaMxPJGRwe-ZcsCjZfplQNzC8fRSbRV4Y8qGyOQd1pBcNhr_tiiOzp7lUNiBh8pUB5gNNaN4vkcH34DdaW2N0WOZltWUgdcei1JabpipebWRyamKiCi7X9FEG1YaZ2CJ1SVNoaTiOncDkvK4i3CJu7YtBB102FbcOs7bxYnGoh0ufsAIGa3hCTKVSER4CzjLVRrZmr06cy60ZMw"
+            alt="Sua câmera local espelhada"
+            class="w-full h-full object-cover -scale-x-100"
+          />
+          <span
+            data-design-text-token="label-sm"
+            class="absolute bottom-gutter-xs left-gutter-xs rounded bg-call-background border border-call-border px-gutter-xs py-0.5 font-body text-label-sm text-on-call-surface"
+            >Você</span
+          >
+        </div>
+      </main>
+
+      <!-- Bottom center: floating control bar with round icon buttons + visible text labels -->
+      <footer class="w-full flex justify-center pb-gutter-xs">
+        <nav
+          aria-label="Controles da chamada"
+          class="inline-flex flex-wrap items-center justify-center gap-gutter-lg rounded-lg bg-call-surface border border-call-border px-gutter-lg py-gutter-sm"
+        >
+          <!-- Toggle: Microfone (on) -->
+          <button
+            id="btn-call-mic"
+            type="button"
+            aria-pressed="true"
+            class="group flex flex-col items-center gap-gutter-xs rounded px-gutter-xs py-gutter-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+          >
+            <span
+              id="circle-call-mic"
+              class="w-12 h-12 rounded-full bg-call-background border border-call-border text-on-call-surface flex items-center justify-center transition-colors duration-state-change ease-state-change group-hover:bg-call-border"
+            >
+              <span
+                id="icon-call-mic"
+                class="material-symbols-outlined text-[22px]"
+                aria-hidden="true"
+                >mic</span
+              >
+            </span>
+            <span
+              data-design-text-token="label-sm"
+              class="font-body text-label-sm text-on-call-surface"
+              >Microfone</span
+            >
+          </button>
+
+          <!-- Toggle: Câmera (shown as off with crossed icon) -->
+          <button
+            id="btn-call-camera"
+            type="button"
+            aria-pressed="false"
+            class="group flex flex-col items-center gap-gutter-xs rounded px-gutter-xs py-gutter-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+          >
+            <span
+              id="circle-call-camera"
+              class="w-12 h-12 rounded-full bg-call-border border border-outline-strong text-on-call-surface flex items-center justify-center transition-colors duration-state-change ease-state-change group-hover:opacity-90"
+            >
+              <span
+                id="icon-call-camera"
+                class="material-symbols-outlined text-[22px]"
+                aria-hidden="true"
+                >videocam_off</span
+              >
+            </span>
+            <span
+              data-design-text-token="label-sm"
+              class="font-body text-label-sm text-on-call-surface"
+              >Câmera</span
+            >
+          </button>
+
+          <!-- Destructive: Encerrar chamada -->
+          <a
+            href="../chamada-encerrada/ChamadaEncerrada.html"
+            class="group flex flex-col items-center gap-gutter-xs rounded px-gutter-xs py-gutter-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive focus-visible:ring-offset-2"
+          >
+            <span
+              class="w-12 h-12 rounded-full bg-destructive text-on-destructive flex items-center justify-center transition-colors duration-state-change ease-state-change group-hover:opacity-90"
+            >
+              <span
+                class="material-symbols-outlined text-[22px]"
+                aria-hidden="true"
+                >call_end</span
+              >
+            </span>
+            <span
+              data-design-text-token="label-sm"
+              class="font-body text-label-sm text-on-call-surface"
+              >Encerrar chamada</span
+            >
+          </a>
+        </nav>
+      </footer>
+    </div>
+
+    <script>
+      (function () {
+        var micOn = true;
+        var camOn = false;
+
+        var btnMic = document.getElementById('btn-call-mic');
+        var circleMic = document.getElementById('circle-call-mic');
+        var iconMic = document.getElementById('icon-call-mic');
+
+        var btnCam = document.getElementById('btn-call-camera');
+        var circleCam = document.getElementById('circle-call-camera');
+        var iconCam = document.getElementById('icon-call-camera');
+
+        btnMic.addEventListener('click', function () {
+          micOn = !micOn;
+          btnMic.setAttribute('aria-pressed', String(micOn));
+          iconMic.textContent = micOn ? 'mic' : 'mic_off';
+          circleMic.className = micOn
+            ? 'w-12 h-12 rounded-full bg-call-background border border-call-border text-on-call-surface flex items-center justify-center transition-colors duration-state-change ease-state-change group-hover:bg-call-border'
+            : 'w-12 h-12 rounded-full bg-call-border border border-outline-strong text-on-call-surface flex items-center justify-center transition-colors duration-state-change ease-state-change group-hover:opacity-90';
+        });
+
+        btnCam.addEventListener('click', function () {
+          camOn = !camOn;
+          btnCam.setAttribute('aria-pressed', String(camOn));
+          iconCam.textContent = camOn ? 'videocam' : 'videocam_off';
+          circleCam.className = camOn
+            ? 'w-12 h-12 rounded-full bg-call-background border border-call-border text-on-call-surface flex items-center justify-center transition-colors duration-state-change ease-state-change group-hover:bg-call-border'
+            : 'w-12 h-12 rounded-full bg-call-border border border-outline-strong text-on-call-surface flex items-center justify-center transition-colors duration-state-change ease-state-change group-hover:opacity-90';
+        });
+      })();
+    </script>
+  </body>
+</html>

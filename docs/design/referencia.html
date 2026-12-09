@@ -1,0 +1,2433 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Teleconsulta: referência de design</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@fontsource-variable/atkinson-hyperlegible-next@5.3.1/index.css"
+    />
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/@fontsource-variable/atkinson-hyperlegible-mono@5.3.1/index.css"
+    />
+    <style>
+      /* ------------------------------------------------------------------
+   Tokens (source: docs/DESIGN.md). Short names here; DESIGN.md maps
+   each one to its shadcn/ui variable (--paper = --background, etc.).
+------------------------------------------------------------------ */
+      :root {
+        color-scheme: light;
+        --paper: #f3f6f5; /* page */
+        --surface: #ffffff; /* raised surfaces, fields */
+        --ink: #12211f; /* text */
+        --ink-2: #40514d; /* secondary text, 7.7:1 on paper */
+        --line: #d4ddda; /* hairlines, decorative only */
+        --control: #6f7f7b; /* borders of interactive controls, 3.9:1 on paper */
+        --teal: #0f766e; /* the accent: primary action and current state */
+        --teal-deep: #0a524c; /* hover, teal text on tints */
+        --teal-wash: #dcedea; /* selected and done states */
+        --teal-on: #d8f0eb; /* secondary text on teal */
+        --amber-bg: #fbefd9;
+        --amber-ink: #753b05;
+        --red: #b42318;
+        --red-wash: #fdecea;
+        --call: #0e1715; /* call screen canvas */
+        --call-2: #18241f; /* call surfaces */
+        --call-line: #2a3a35;
+        --call-ink: #eef4f2;
+        --call-ink-2: #c3d6d1; /* APCA Lc 77 on call surfaces */
+
+        --font:
+          'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next',
+          system-ui, sans-serif;
+        --mono:
+          'Atkinson Hyperlegible Mono Variable', 'Atkinson Hyperlegible Mono',
+          ui-monospace, monospace;
+
+        /* Type scale, ratio 1.25 on 16px */
+        --t-sm: 0.8125rem; /* 13 */
+        --t-base: 1rem; /* 16 */
+        --t-md: 1.25rem; /* 20 */
+        --t-lg: 1.5625rem; /* 25 */
+        --t-xl: 1.953rem; /* 31 */
+        --t-2xl: clamp(2rem, 1.3rem + 2.4vw, 3.05rem); /* 32 to 49 */
+
+        /* Spacing, 4px base */
+        --s1: 4px;
+        --s2: 8px;
+        --s3: 12px;
+        --s4: 16px;
+        --s6: 24px;
+        --s8: 32px;
+        --s12: 48px;
+        --s16: 64px;
+        --s24: 96px;
+
+        /* Radius by role */
+        --r-control: 8px;
+        --r-container: 14px;
+        --r-media: 16px;
+        --r-pill: 999px;
+
+        --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-family: var(--font);
+        font-size: var(--t-base);
+        line-height: 1.55;
+      }
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        text-wrap: balance;
+        font-weight: 700;
+      }
+      p {
+        margin: 0;
+        text-wrap: pretty;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      a {
+        color: var(--teal-deep);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        text-decoration-thickness: 1px;
+      }
+      a:hover {
+        text-decoration-thickness: 2px;
+      }
+      :focus-visible {
+        outline: 3px solid var(--teal);
+        outline-offset: 3px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+      svg.i {
+        width: 1.25rem;
+        height: 1.25rem;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .mono {
+        font-family: var(--mono);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ---------- Buttons: one language ---------- */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--s2);
+        min-height: 44px;
+        padding: 10px 18px;
+        border-radius: var(--r-control);
+        border: 1.5px solid transparent;
+        font-weight: 700;
+        line-height: 1.2;
+        cursor: pointer;
+        text-decoration: none;
+        transition:
+          background-color 0.15s var(--ease-out),
+          border-color 0.15s var(--ease-out),
+          color 0.15s var(--ease-out);
+      }
+      .btn-primary {
+        background: var(--teal);
+        color: #fff;
+      }
+      .btn-primary:hover {
+        background: var(--teal-deep);
+      }
+      .btn-secondary {
+        background: var(--surface);
+        color: var(--ink);
+        border-color: var(--control);
+      }
+      .btn-secondary:hover {
+        background: var(--teal-wash);
+      }
+      .btn-danger {
+        background: var(--red);
+        color: #fff;
+      }
+      .btn-lg {
+        min-height: 52px;
+        padding: 14px 22px;
+        font-size: var(--t-md);
+      }
+      .hint {
+        color: var(--ink-2);
+        font-size: var(--t-sm);
+      }
+
+      /* ---------- Demo bar (not part of the product) ---------- */
+      .demo {
+        position: relative;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        padding: 8px 16px;
+        background: #fff;
+        border-bottom: 1px solid var(--line);
+        font-size: var(--t-sm);
+      }
+      .demo strong {
+        margin-right: 6px;
+      }
+      .demo button {
+        border: 1px solid var(--control);
+        background: #fff;
+        border-radius: var(--r-pill);
+        padding: 4px 12px;
+        cursor: pointer;
+      }
+      .demo button[aria-pressed='true'] {
+        background: var(--ink);
+        color: #fff;
+        border-color: var(--ink);
+      }
+      .screen[hidden] {
+        display: none;
+      }
+
+      /* ---------- App chrome ---------- */
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--s4);
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: var(--s6);
+      }
+      .wordmark {
+        font-size: var(--t-md);
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .top nav {
+        display: flex;
+        gap: var(--s6);
+        font-weight: 600;
+      }
+      .top nav a {
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .top nav a:hover {
+        text-decoration: underline;
+      }
+      .meta {
+        color: var(--ink-2);
+      }
+      .wrap {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 0 var(--s6);
+      }
+      footer.foot {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: var(--s8) var(--s6) var(--s12);
+        color: var(--ink-2);
+        font-size: var(--t-sm);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: var(--s4);
+      }
+
+      /* ---------- Signature: the door plate ----------
+   Like the sign on a clinic door. The only loud element on a screen.
+   Its colour carries state: free (neutral), waiting (teal), problem (amber). */
+      .plate {
+        border-radius: var(--r-container);
+        padding: var(--s8);
+        background: var(--surface);
+        border: 1px solid var(--line);
+        transition:
+          background-color 0.25s var(--ease-out),
+          border-color 0.25s var(--ease-out),
+          color 0.25s var(--ease-out);
+      }
+      .plate .state {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--s2);
+        font-weight: 700;
+        color: var(--ink-2);
+      }
+      .plate .state::before {
+        content: '';
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--control);
+      }
+      .plate h2 {
+        font-size: var(--t-xl);
+        line-height: 1.12;
+        letter-spacing: -0.015em;
+        margin-top: var(--s3);
+      }
+      .plate p {
+        margin-top: var(--s2);
+        color: var(--ink-2);
+        max-width: 38ch;
+      }
+      .plate .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--s3);
+        margin-top: var(--s6);
+      }
+      .plate[data-tone='waiting'] {
+        background: var(--teal);
+        border-color: var(--teal);
+        color: #fff;
+      }
+      .plate[data-tone='waiting'] .state {
+        color: var(--teal-on);
+      } /* bold only: APCA Lc 69 */
+      .plate[data-tone='waiting'] p {
+        color: #fff;
+      }
+      .plate[data-tone='waiting'] .state::before {
+        background: #fff;
+      }
+      .plate[data-tone='waiting'] .btn-primary {
+        background: #fff;
+        color: var(--teal-deep);
+      }
+      .plate[data-tone='waiting'] .btn-primary:hover {
+        background: var(--teal-wash);
+      }
+      .plate[data-tone='waiting'] .btn-secondary {
+        background: transparent;
+        color: #fff;
+        border-color: var(--teal-on);
+      }
+      .plate[data-tone='waiting'] .btn-secondary:hover {
+        background: var(--teal-deep);
+      }
+      .plate[data-tone='problem'] {
+        background: var(--amber-bg);
+        border-color: var(--amber-bg);
+        color: var(--amber-ink);
+      }
+      .plate[data-tone='problem'] .state,
+      .plate[data-tone='problem'] p {
+        color: var(--amber-ink);
+      }
+      .plate[data-tone='problem'] .state::before {
+        background: var(--amber-ink);
+      }
+
+      /* ---------- Steps: a real sequence, so numbered ---------- */
+      .steps {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: var(--s3);
+        counter-reset: s;
+      }
+      .steps li {
+        display: grid;
+        grid-template-columns: 28px 1fr;
+        gap: var(--s3);
+        align-items: center;
+        color: var(--ink-2);
+      }
+      .steps li::before {
+        counter-increment: s;
+        content: counter(s);
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        border: 1.5px solid var(--control);
+        font-weight: 700;
+        font-size: var(--t-sm);
+      }
+      .steps li.done {
+        color: var(--ink);
+      }
+      .steps li.done::before {
+        content: '✓';
+        background: var(--teal-wash);
+        border-color: var(--teal);
+        color: var(--teal-deep);
+      }
+      .steps li.now {
+        color: var(--ink);
+        font-weight: 700;
+      }
+      .steps li.now::before {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: #fff;
+      }
+
+      /* ---------- Video tiles ---------- */
+      .video {
+        position: relative;
+        overflow: hidden;
+        border-radius: var(--r-media);
+        background: var(--call-2);
+        aspect-ratio: 16 / 10;
+        color: var(--call-ink);
+      }
+      .video .who {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+      }
+      .video .avatar {
+        width: 96px;
+        height: 96px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: #263631;
+        font-size: 2rem;
+        font-weight: 700;
+      }
+      .video .tag {
+        position: absolute;
+        left: 12px;
+        bottom: 12px;
+        padding: 4px 10px;
+        border-radius: var(--r-control);
+        background: rgba(14, 23, 21, 0.82);
+        color: var(--call-ink);
+        font-size: var(--t-sm);
+        font-weight: 600;
+      }
+      .video .bar {
+        position: absolute;
+        left: 50%;
+        bottom: 14px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: var(--s2);
+      }
+      .toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--s2);
+        min-height: 44px;
+        padding: 8px 14px;
+        border-radius: var(--r-pill);
+        border: 0;
+        cursor: pointer;
+        font-weight: 700;
+        background: rgba(255, 255, 255, 0.94);
+        color: var(--ink);
+      }
+      /* Off is a state, not an action: light red. Solid red is reserved for "Encerrar chamada". */
+      .toggle[aria-pressed='false'] {
+        background: var(--red-wash);
+        color: var(--red);
+        box-shadow: inset 0 0 0 1.5px var(--red);
+      }
+      .toggle .off {
+        display: none;
+      }
+      .toggle[aria-pressed='false'] .on {
+        display: none;
+      }
+      .toggle[aria-pressed='false'] .off {
+        display: inline;
+      }
+
+      /* ---------- Fields ---------- */
+      .field {
+        display: grid;
+        gap: 6px;
+      }
+      .field label {
+        font-weight: 700;
+      }
+      .input,
+      .select {
+        min-height: 48px;
+        width: 100%;
+        padding: 10px 14px;
+        border-radius: var(--r-control);
+        border: 1.5px solid var(--control);
+        background: var(--surface);
+      }
+      .select {
+        appearance: none;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2312211F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 12px center;
+        padding-right: 40px;
+      }
+      .input:focus-visible,
+      .select:focus-visible {
+        outline: 3px solid var(--teal);
+        outline-offset: 1px;
+      }
+      .linkbox {
+        display: flex;
+        gap: var(--s2);
+        align-items: center;
+        padding: 6px 6px 6px 14px;
+        border: 1.5px solid var(--control);
+        border-radius: var(--r-control);
+        background: var(--surface);
+      }
+      .linkbox input {
+        flex: 1;
+        min-width: 0;
+        border: 0;
+        background: transparent;
+        font-family: var(--mono);
+        font-size: var(--t-sm);
+        padding: 8px 0;
+      }
+      .linkbox:focus-within {
+        outline: 3px solid var(--teal);
+        outline-offset: 1px;
+      }
+      .linkbox input:focus-visible {
+        outline: none;
+      }
+
+      /* ================= Screen: Início ================= */
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        gap: var(--s12);
+        align-items: start;
+        padding: var(--s16) 0 var(--s24);
+      }
+      .hero figure {
+        margin-top: var(--s4);
+      }
+      .hero .plate {
+        padding: var(--s8) var(--s8) var(--s8);
+      }
+      .hero .plate h2 {
+        font-size: var(--t-xl);
+      }
+      .hero h1 {
+        font-size: var(--t-2xl);
+        line-height: 1.06;
+        letter-spacing: -0.02em;
+        max-width: 14ch;
+      }
+      .hero .lead {
+        margin-top: var(--s6);
+        font-size: var(--t-md);
+        color: var(--ink-2);
+        max-width: 46ch;
+      }
+      .hero .cta {
+        margin-top: var(--s8);
+        display: grid;
+        justify-items: start;
+        gap: var(--s3);
+      }
+      .hero .cta .hint {
+        max-width: 44ch;
+      }
+      .hero .alt {
+        margin-top: var(--s6);
+        font-weight: 600;
+      }
+      .hero figure {
+        margin: 0;
+      }
+      .hero figcaption {
+        margin-top: var(--s3);
+        color: var(--ink-2);
+        font-size: var(--t-sm);
+      }
+
+      .try {
+        padding: var(--s16) 0;
+        border-top: 1px solid var(--line);
+      }
+      .try h2,
+      .inside h2 {
+        font-size: var(--t-lg);
+        letter-spacing: -0.01em;
+      }
+      .try ol {
+        list-style: none;
+        margin: var(--s8) 0 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--s8);
+        counter-reset: t;
+      }
+      .try li {
+        counter-increment: t;
+        display: grid;
+        gap: var(--s2);
+      }
+      .try li::before {
+        content: counter(t);
+        font-size: var(--t-xl);
+        font-weight: 700;
+        color: var(--teal);
+        line-height: 1;
+      }
+      .try li strong {
+        font-size: var(--t-md);
+      }
+      .try li span {
+        color: var(--ink-2);
+      }
+
+      .inside {
+        padding: var(--s16) 0 var(--s24);
+        background: var(--surface);
+      }
+      .inside .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+        gap: var(--s12);
+        align-items: start;
+        margin-top: var(--s8);
+      }
+      .inside .diagram svg {
+        width: 100%;
+        height: auto;
+        display: block;
+      }
+      .inside dl {
+        margin: 0;
+        display: grid;
+        gap: var(--s6);
+      }
+      .inside dt {
+        font-weight: 700;
+        font-size: var(--t-md);
+      }
+      .inside dd {
+        margin: 4px 0 0;
+        color: var(--ink-2);
+      }
+      .privacy {
+        flex-basis: 100%;
+        color: var(--ink);
+        font-weight: 600;
+        font-size: var(--t-base);
+      }
+
+      /* ================= Screen: Sala do médico ================= */
+      .room {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr);
+        gap: var(--s8);
+        align-items: start;
+        padding-bottom: var(--s16);
+      }
+      .room .side {
+        display: grid;
+        gap: var(--s8);
+      }
+      .invite .h3 {
+        font-size: var(--t-md);
+      }
+      .invite p,
+      .block p.sub {
+        color: var(--ink-2);
+        margin: 4px 0 var(--s4);
+      }
+      .invite .row {
+        margin-top: var(--s3);
+      }
+      .steps-title {
+        font-size: var(--t-base);
+        margin: var(--s8) 0 var(--s4);
+      }
+      .banner {
+        display: flex;
+        gap: var(--s3);
+        align-items: center;
+        padding: 12px 16px;
+        border-radius: var(--r-control);
+        background: var(--amber-bg);
+        color: var(--amber-ink);
+        font-weight: 700;
+        margin-bottom: var(--s6);
+      }
+
+      /* ================= Screen: Paciente ================= */
+      .patient {
+        display: grid;
+        grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+        gap: var(--s12);
+        align-items: start;
+        padding: var(--s8) 0 var(--s16);
+      }
+      .patient h1 {
+        font-size: var(--t-xl);
+        letter-spacing: -0.015em;
+      }
+      .patient .intro {
+        margin-top: var(--s3);
+        color: var(--ink-2);
+        max-width: 42ch;
+      }
+      .patient form {
+        margin-top: var(--s8);
+        display: grid;
+        gap: var(--s6);
+        max-width: 30rem;
+      }
+      .patient .toggles {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--s2);
+      }
+      .patient .toggles .toggle {
+        border: 1.5px solid var(--control);
+        background: var(--surface);
+      }
+      .patient .toggles .toggle[aria-pressed='false'] {
+        border-color: var(--red);
+        background: var(--red-wash);
+        box-shadow: none;
+      }
+      .preview h2 {
+        font-size: var(--t-base);
+        color: var(--ink-2);
+        font-weight: 700;
+        margin-bottom: var(--s3);
+      }
+
+      .waiting {
+        max-width: 40rem;
+        margin: 0 auto;
+        padding: var(--s8) 0 var(--s16);
+        display: grid;
+        gap: var(--s8);
+      }
+      .waiting .mini {
+        display: grid;
+        grid-template-columns: 180px 1fr;
+        gap: var(--s6);
+        align-items: center;
+      }
+      .waiting .mini .video {
+        aspect-ratio: 4 / 3;
+      }
+      .waiting .mini .video .avatar {
+        width: 56px;
+        height: 56px;
+        font-size: 1.25rem;
+      }
+
+      /* ================= Screen: Testar câmera e microfone ================= */
+      .check {
+        display: grid;
+        grid-template-columns: minmax(0, 1.2fr) minmax(320px, 1fr);
+        gap: var(--s8);
+        padding: var(--s6) 0 var(--s16);
+        align-items: start;
+      }
+      .check h1 {
+        font-size: var(--t-xl);
+        letter-spacing: -0.015em;
+        margin-bottom: var(--s6);
+        grid-column: 1 / -1;
+      }
+      .ready {
+        display: flex;
+        gap: var(--s3);
+        align-items: flex-start;
+        padding: var(--s4) var(--s6);
+        background: var(--teal-wash);
+        border-radius: var(--r-container);
+        color: var(--teal-deep);
+        font-weight: 700;
+      }
+      .ready p {
+        color: var(--ink-2);
+        font-weight: 400;
+        margin-top: 2px;
+      }
+      .rows {
+        margin-top: var(--s4);
+        display: grid;
+      }
+      .rows > div {
+        padding: var(--s6) 0;
+        border-bottom: 1px solid var(--line);
+        display: grid;
+        gap: var(--s3);
+      }
+      .rows > div:last-child {
+        border-bottom: 0;
+      }
+      .rows .head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: var(--s3);
+      }
+      .rows .head strong {
+        font-size: var(--t-md);
+      }
+      .ok {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        color: var(--teal-deep);
+        font-weight: 700;
+        font-size: var(--t-sm);
+      }
+      .meter {
+        display: grid;
+        grid-template-columns: repeat(20, 1fr);
+        gap: 3px;
+        height: 14px;
+      }
+      .meter span {
+        border-radius: 2px;
+        background: var(--line);
+      }
+      .meter span.lit {
+        background: var(--teal);
+      }
+      .switch {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--s4);
+      }
+      .switch button {
+        width: 52px;
+        height: 30px;
+        border-radius: var(--r-pill);
+        border: 1.5px solid var(--control);
+        background: var(--surface);
+        position: relative;
+        cursor: pointer;
+        flex: none;
+      }
+      .switch button::after {
+        content: '';
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 21px;
+        height: 21px;
+        border-radius: 50%;
+        background: var(--control);
+        transition:
+          transform 0.15s var(--ease-out),
+          background-color 0.15s var(--ease-out);
+      }
+      .switch button[aria-pressed='true'] {
+        background: var(--teal);
+        border-color: var(--teal);
+      }
+      .switch button[aria-pressed='true']::after {
+        transform: translateX(22px);
+        background: #fff;
+      }
+
+      /* ================= Screen: Chamada ================= */
+      .call {
+        background: var(--call);
+        color: var(--call-ink);
+        min-height: 680px;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        padding: var(--s4);
+        gap: var(--s4);
+      }
+      .call .callbar-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: var(--s4);
+        padding: 0 var(--s2);
+      }
+      .call .who-top {
+        display: flex;
+        align-items: baseline;
+        gap: var(--s3);
+        font-weight: 700;
+        font-size: var(--t-md);
+      }
+      .call .who-top .mono {
+        color: var(--call-ink-2);
+        font-size: var(--t-base);
+        font-weight: 400;
+      }
+      .call .stage {
+        position: relative;
+        border-radius: var(--r-media);
+        overflow: hidden;
+        background: var(--call-2);
+        min-height: 460px;
+      }
+      .call .stage .who {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        align-content: center;
+        gap: var(--s3);
+        text-align: center;
+        color: var(--call-ink-2);
+      }
+      .call .stage .avatar {
+        width: 120px;
+        height: 120px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: #263631;
+        color: var(--call-ink);
+        font-size: 2.75rem;
+        font-weight: 700;
+      }
+      .call .self {
+        position: absolute;
+        right: 16px;
+        bottom: 16px;
+        width: 22%;
+        min-width: 120px;
+        aspect-ratio: 16 / 10;
+        border-radius: var(--r-control);
+        background: #2a3a35;
+        border: 1px solid var(--call-line);
+        display: grid;
+        place-items: center;
+      }
+      .call .self span {
+        position: absolute;
+        left: 8px;
+        bottom: 6px;
+        font-size: var(--t-sm);
+        color: var(--call-ink-2);
+      }
+      .call .reconnect {
+        position: absolute;
+        top: 16px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: none;
+        gap: var(--s2);
+        align-items: center;
+        padding: 8px 14px;
+        border-radius: var(--r-control);
+        background: var(--amber-bg);
+        color: var(--amber-ink);
+        font-weight: 700;
+      }
+      .call[data-variant='reconnecting'] .reconnect {
+        display: flex;
+      }
+      .call .camoff {
+        display: none;
+      }
+      .call[data-variant='camoff'] .camoff {
+        display: block;
+      }
+      .call .controls {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: var(--s3);
+        padding: var(--s2) 0;
+      }
+      .call .controls .toggle {
+        background: var(--call-2);
+        color: var(--call-ink);
+        border: 1px solid var(--call-line);
+        padding: 10px 18px;
+      }
+      .call .controls .toggle[aria-pressed='false'] {
+        background: var(--red-wash);
+        border-color: var(--red);
+        color: var(--red);
+        box-shadow: none;
+      }
+      .call .controls .hangup {
+        background: var(--red);
+        color: #fff;
+        padding: 10px 22px;
+        border-radius: var(--r-pill);
+      }
+
+      /* ================= Screens: end and states ================= */
+      .endstate {
+        max-width: 34rem;
+        margin: 0 auto;
+        padding: var(--s16) 0 var(--s24);
+        text-align: center;
+        display: grid;
+        justify-items: center;
+        gap: var(--s4);
+      }
+      .endstate svg.art {
+        width: 168px;
+        height: auto;
+        color: var(--ink-2);
+        margin-bottom: var(--s2);
+      }
+      .endstate h1 {
+        font-size: var(--t-xl);
+        letter-spacing: -0.015em;
+      }
+      .endstate p {
+        color: var(--ink-2);
+        max-width: 40ch;
+        font-variant-numeric: tabular-nums;
+      }
+      .endstate .busy {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: var(--s3);
+        text-align: left;
+        max-width: 34ch;
+      }
+      .endstate .actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: var(--s4);
+        align-items: center;
+        margin-top: var(--s2);
+      }
+      .busy {
+        display: inline-flex;
+        gap: var(--s2);
+        align-items: center;
+        color: var(--ink-2);
+      }
+      .spin {
+        flex: none;
+      }
+      .spin {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        border: 2px solid var(--line);
+        border-top-color: var(--teal);
+        animation: spin 1s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(1turn);
+        }
+      }
+
+      /* ---------- Added in round 2 ---------- */
+      .live {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+      .notify {
+        display: grid;
+        gap: var(--s2);
+        padding-top: var(--s6);
+        border-top: 1px solid var(--line);
+      }
+      .notify .hint {
+        max-width: 40ch;
+      }
+      .permission {
+        display: grid;
+        gap: var(--s3);
+        padding: var(--s6);
+        border-radius: var(--r-container);
+        background: var(--surface);
+        border: 1px solid var(--line);
+      }
+      .permission h2 {
+        font-size: var(--t-md);
+      }
+      .permission p {
+        color: var(--ink-2);
+      }
+      .permission ol {
+        margin: 0;
+        padding-left: 1.25rem;
+        display: grid;
+        gap: var(--s1);
+        color: var(--ink);
+      }
+      .permission[data-tone='problem'] {
+        background: var(--amber-bg);
+        border-color: var(--amber-bg);
+        color: var(--amber-ink);
+      }
+      .permission[data-tone='problem'] p {
+        color: var(--amber-ink);
+      }
+      .video .placeholder {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        align-content: center;
+        gap: var(--s3);
+        padding: var(--s6);
+        text-align: center;
+        color: var(--call-ink-2);
+      }
+      .warnrow {
+        color: var(--amber-ink);
+        font-weight: 700;
+        font-size: var(--t-sm);
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+      }
+      .checking {
+        color: var(--ink-2);
+        font-weight: 700;
+        font-size: var(--t-sm);
+      }
+      .call .self > .muted {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        left: auto;
+        bottom: auto;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--red-wash);
+        color: var(--red);
+      }
+      .call .self .muted svg.i {
+        width: 16px;
+        height: 16px;
+      }
+      .elapsed {
+        color: var(--ink-2);
+        font-size: var(--t-sm);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* ---------- Responsive ---------- */
+      @media (max-width: 900px) {
+        .hero,
+        .inside .grid,
+        .room,
+        .patient,
+        .check {
+          grid-template-columns: 1fr;
+        }
+        .hero {
+          padding-bottom: var(--s16);
+          gap: var(--s8);
+        }
+        .try ol {
+          grid-template-columns: 1fr;
+          gap: var(--s6);
+        }
+        .top nav {
+          display: none;
+        }
+        .room .side {
+          order: -1;
+        }
+      }
+      @media (max-width: 480px) {
+        .wrap,
+        .top,
+        footer.foot {
+          padding-left: var(--s4);
+          padding-right: var(--s4);
+        }
+        .plate {
+          padding: var(--s6);
+        }
+        .plate h2 {
+          font-size: var(--t-lg);
+        }
+        .waiting .mini {
+          grid-template-columns: 1fr;
+        }
+        .call {
+          padding: var(--s2);
+        }
+        .call .stage {
+          min-height: 380px;
+        }
+        .call .self {
+          width: 34%;
+          right: 10px;
+          bottom: 10px;
+        }
+        .call .controls .toggle .label,
+        .call .controls .hangup .label {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip: rect(0 0 0 0);
+        }
+        .call .controls .toggle,
+        .call .controls .hangup {
+          width: 56px;
+          height: 56px;
+          padding: 0;
+          justify-content: center;
+        }
+        .call .controls .hangup {
+          width: 80px;
+          margin-left: var(--s4);
+        }
+        .video .bar .toggle {
+          padding: 8px 12px;
+        }
+        .video .tag {
+          top: 12px;
+          bottom: auto;
+        }
+        .btn-lg {
+          font-size: var(--t-base);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+        .spin {
+          animation: none;
+          border-top-color: var(--teal);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="mic" viewBox="0 0 24 24">
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+        <line x1="12" x2="12" y1="19" y2="22" />
+      </symbol>
+      <symbol id="mic-off" viewBox="0 0 24 24">
+        <line x1="2" x2="22" y1="2" y2="22" />
+        <path d="M18.89 13.23A7.12 7.12 0 0 0 19 12v-2" />
+        <path d="M5 10v2a7 7 0 0 0 12 5" />
+        <path d="M15 9.34V5a3 3 0 0 0-5.68-1.33" />
+        <path d="M9 9v3a3 3 0 0 0 5.12 2.12" />
+        <line x1="12" x2="12" y1="19" y2="22" />
+      </symbol>
+      <symbol id="cam" viewBox="0 0 24 24">
+        <path
+          d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"
+        />
+        <rect x="2" y="6" width="14" height="12" rx="2" />
+      </symbol>
+      <symbol id="cam-off" viewBox="0 0 24 24">
+        <path
+          d="M10.66 6H14a2 2 0 0 1 2 2v2.5l5.248-3.062A.5.5 0 0 1 22 7.87v8.196"
+        />
+        <path d="M16 16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h2" />
+        <path d="m2 2 20 20" />
+      </symbol>
+      <symbol id="hangup" viewBox="0 0 24 24">
+        <path
+          d="M10.1 13.9a14 14 0 0 0 3.732 2.668 1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2 18 18 0 0 1-12.728-5.272"
+        />
+        <path d="M22 2 2 22" />
+        <path
+          d="M4.76 13.582A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 .244.473"
+        />
+      </symbol>
+      <symbol id="copy" viewBox="0 0 24 24">
+        <rect width="14" height="14" x="8" y="8" rx="2" />
+        <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+      </symbol>
+      <symbol id="ext" viewBox="0 0 24 24">
+        <path d="M15 3h6v6" />
+        <path d="M10 14 21 3" />
+        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="M20 6 9 17l-5-5" />
+      </symbol>
+      <symbol id="wifi-off" viewBox="0 0 24 24">
+        <path d="M12 20h.01" />
+        <path d="M8.5 16.43a5 5 0 0 1 7 0" />
+        <path d="M5 12.86a10 10 0 0 1 5.17-2.69" />
+        <path d="M19 12.86a10 10 0 0 0-2-1.43" />
+        <path d="M2 8.82a15 15 0 0 1 4.18-2.65" />
+        <path d="M22 8.82a15 15 0 0 0-11.29-3.76" />
+        <path d="m2 2 20 20" />
+      </symbol>
+      <symbol id="lock" viewBox="0 0 24 24">
+        <rect width="18" height="11" x="3" y="11" rx="2" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+      </symbol>
+      <symbol id="alert" viewBox="0 0 24 24">
+        <path
+          d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"
+        />
+        <path d="M12 9v4" />
+        <path d="M12 17h.01" />
+      </symbol>
+      <symbol id="volume" viewBox="0 0 24 24">
+        <path
+          d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"
+        />
+        <path d="M16 9a5 5 0 0 1 0 6" />
+        <path d="M19.364 18.364a9 9 0 0 0 0-12.728" />
+      </symbol>
+    </svg>
+
+    <aside
+      class="demo"
+      aria-label="Telas da referência de design (fora do produto)"
+    >
+      <strong>Referência de design</strong>
+      <button type="button" data-screen="home">Início</button>
+      <button type="button" data-screen="doctor">Sala do médico</button>
+      <button type="button" data-screen="patient">Entrada do paciente</button>
+      <button type="button" data-screen="wait">Sala de espera</button>
+      <button type="button" data-screen="check">Câmera e microfone</button>
+      <button type="button" data-screen="call">Chamada</button>
+      <button type="button" data-screen="end">Fim e estados</button>
+    </aside>
+
+    <!-- ============================ INÍCIO ============================ -->
+    <div class="screen" id="home">
+      <header class="top">
+        <a class="wordmark" href="#">Teleconsulta</a>
+        <nav aria-label="Principal">
+          <a href="#como-testar">Como testar</a>
+          <a href="#por-dentro">Por dentro</a>
+          <a href="#">Código no GitHub</a>
+        </nav>
+      </header>
+      <main class="wrap">
+        <section class="hero" aria-labelledby="h-home">
+          <div>
+            <h1 id="h-home">Teleconsulta por vídeo, direto no navegador</h1>
+            <p class="lead">
+              O médico cria a consulta, envia um link e decide quando o paciente
+              entra. Áudio e vídeo vão de um navegador ao outro, sem passar pelo
+              nosso servidor.
+            </p>
+            <div class="cta">
+              <button class="btn btn-primary btn-lg" type="button">
+                Criar uma consulta de demonstração
+              </button>
+              <p class="hint">
+                Sem cadastro. Você entra como médico e abre o link do paciente
+                em outra aba ou no celular.
+              </p>
+            </div>
+            <p class="alt"><a href="#">Testar câmera e microfone antes</a></p>
+          </div>
+          <figure>
+            <div
+              class="plate"
+              data-tone="waiting"
+              role="img"
+              aria-label="Exemplo do aviso que o médico recebe: Lyara está esperando, com os botões Admitir e Recusar."
+            >
+              <span class="state">Na sala de espera</span>
+              <h2>Lyara está esperando</h2>
+              <p>Chegou às 21:12. Admita quando estiver pronto.</p>
+              <div class="actions" aria-hidden="true">
+                <span class="btn btn-primary">Admitir Lyara</span>
+                <span class="btn btn-secondary">Recusar</span>
+              </div>
+            </div>
+            <figcaption>
+              O aviso que o médico recebe quando o paciente chega. A chamada só
+              começa depois do clique.
+            </figcaption>
+          </figure>
+        </section>
+      </main>
+
+      <section class="try" id="como-testar" aria-labelledby="h-try">
+        <div class="wrap">
+          <h2 id="h-try">Como testar em um minuto</h2>
+          <ol>
+            <li>
+              <strong>Crie a consulta</strong
+              ><span
+                >Você entra como médico, com a câmera e o microfone
+                ligados.</span
+              >
+            </li>
+            <li>
+              <strong>Abra o link do paciente</strong
+              ><span
+                >Em outra aba, em outro navegador ou no celular. Digite um nome
+                fictício.</span
+              >
+            </li>
+            <li>
+              <strong>Admita e converse</strong
+              ><span
+                >O aviso aparece na sala do médico. Um clique e os dois se
+                veem.</span
+              >
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="inside" id="por-dentro" aria-labelledby="h-inside">
+        <div class="wrap">
+          <h2 id="h-inside">Por dentro</h2>
+          <div class="grid">
+            <figure class="diagram" style="margin: 0">
+              <svg
+                viewBox="0 0 640 330"
+                role="img"
+                aria-labelledby="d-title d-desc"
+              >
+                <title id="d-title">Como a chamada se conecta</title>
+                <desc id="d-desc">
+                  O navegador do médico e o do paciente trocam áudio e vídeo
+                  diretamente, cifrados. O servidor de sinalização só ajuda os
+                  dois a se encontrarem. Quando a rede bloqueia a conexão
+                  direta, um servidor TURN da Cloudflare retransmite a mídia,
+                  que continua cifrada.
+                </desc>
+                <g
+                  fill="none"
+                  stroke="#40514D"
+                  stroke-width="1.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <!-- doctor laptop -->
+                  <rect x="40" y="40" width="160" height="104" rx="8" />
+                  <path d="M24 156h192l-12 14H36z" />
+                  <!-- patient phone -->
+                  <rect x="476" y="30" width="78" height="140" rx="12" />
+                  <path d="M505 44h20" />
+                  <!-- signaling server -->
+                  <rect x="230" y="240" width="180" height="58" rx="8" />
+                  <path
+                    d="M120 176v66c0 12 8 18 20 18h90"
+                    stroke-dasharray="4 6"
+                  />
+                  <path
+                    d="M515 182v60c0 12-8 18-20 18h-85"
+                    stroke-dasharray="4 6"
+                  />
+                </g>
+                <!-- media path, the accent -->
+                <path
+                  d="M216 92h252"
+                  stroke="#0F766E"
+                  stroke-width="3"
+                  stroke-linecap="round"
+                />
+                <circle cx="216" cy="92" r="5" fill="#0F766E" />
+                <circle cx="468" cy="92" r="5" fill="#0F766E" />
+                <g
+                  font-family="Atkinson Hyperlegible Next Variable, system-ui"
+                  fill="#12211F"
+                >
+                  <text
+                    x="120"
+                    y="98"
+                    text-anchor="middle"
+                    font-size="17"
+                    font-weight="700"
+                  >
+                    Médico
+                  </text>
+                  <text
+                    x="515"
+                    y="106"
+                    text-anchor="middle"
+                    font-size="15"
+                    font-weight="700"
+                  >
+                    Paciente
+                  </text>
+                  <text
+                    x="342"
+                    y="80"
+                    text-anchor="middle"
+                    font-size="15"
+                    font-weight="700"
+                    fill="#0A524C"
+                  >
+                    áudio e vídeo, cifrados
+                  </text>
+                  <text
+                    x="342"
+                    y="116"
+                    text-anchor="middle"
+                    font-size="13"
+                    fill="#40514D"
+                  >
+                    direto, por WebRTC
+                  </text>
+                  <text
+                    x="320"
+                    y="266"
+                    text-anchor="middle"
+                    font-size="15"
+                    font-weight="700"
+                  >
+                    Servidor de sinalização
+                  </text>
+                  <text
+                    x="320"
+                    y="286"
+                    text-anchor="middle"
+                    font-size="13"
+                    fill="#40514D"
+                  >
+                    só combina a conexão
+                  </text>
+                </g>
+              </svg>
+            </figure>
+            <dl>
+              <div>
+                <dt>Sem SDK de vídeo</dt>
+                <dd>
+                  A chamada usa a API WebRTC do próprio navegador, com
+                  negociação no padrão perfect negotiation.
+                </dd>
+              </div>
+              <div>
+                <dt>O servidor não vê a consulta</dt>
+                <dd>
+                  Ele só troca as mensagens de conexão. Se a rede bloquear o
+                  caminho direto, um TURN retransmite a mídia ainda cifrada.
+                </dd>
+              </div>
+              <div>
+                <dt>Feito para teclado e leitor de tela</dt>
+                <dd>
+                  Cada aviso importante é anunciado, e os testes rodam com axe e
+                  com o NVDA.
+                </dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <p class="privacy">Use apenas dados fictícios. Nada é gravado.</p>
+        <span
+          >Projeto de portfólio de Natannael Icaro. Feito com React, TypeScript,
+          XState, WebRTC, Socket.IO, Fastify e Playwright.</span
+        >
+        <a href="#">Código no GitHub</a>
+      </footer>
+    </div>
+
+    <!-- ============================ SALA DO MÉDICO ============================ -->
+    <div class="screen" id="doctor" hidden>
+      <header class="top">
+        <a class="wordmark" href="#">Teleconsulta</a>
+        <span class="meta">Consulta aberta às 21:10</span>
+      </header>
+      <main class="wrap">
+        <h1 class="sr-only">Sala do médico</h1>
+        <div class="banner" role="status" data-show="problem" hidden>
+          <svg class="i"><use href="#wifi-off" /></svg>Conexão perdida. Tentando
+          reconectar…
+        </div>
+        <div class="room">
+          <section aria-label="Sua câmera">
+            <div class="video">
+              <div class="who">
+                <div class="avatar" aria-hidden="true">DR</div>
+              </div>
+              <span class="tag">Você</span>
+              <div class="bar">
+                <button class="toggle" type="button" aria-pressed="true">
+                  <svg class="i on"><use href="#mic" /></svg
+                  ><svg class="i off"><use href="#mic-off" /></svg>Microfone
+                </button>
+                <button class="toggle" type="button" aria-pressed="true">
+                  <svg class="i on"><use href="#cam" /></svg
+                  ><svg class="i off"><use href="#cam-off" /></svg>Câmera
+                </button>
+              </div>
+            </div>
+            <p class="hint" style="margin-top: 12px">
+              Confira imagem e som enquanto o paciente não chega.
+              <a href="#">Trocar câmera ou microfone</a>
+            </p>
+            <h2 class="steps-title">Andamento da consulta</h2>
+            <ol class="steps">
+              <li class="done">Consulta criada</li>
+              <li class="done">Link pronto para enviar</li>
+              <li class="now" data-t="step3">Paciente na sala de espera</li>
+              <li>Chamada</li>
+            </ol>
+          </section>
+
+          <div class="side">
+            <section
+              class="plate"
+              data-tone="waiting"
+              aria-live="polite"
+              aria-labelledby="plate-title"
+            >
+              <span class="state" data-t="state">Na sala de espera</span>
+              <h2 id="plate-title" data-t="title">Lyara está esperando</h2>
+              <p data-t="body">
+                Chegou às 21:12. Admita quando estiver pronto.
+              </p>
+              <div class="actions" data-show="actions">
+                <button class="btn btn-primary" type="button">
+                  Admitir Lyara
+                </button>
+                <button class="btn btn-secondary" type="button">Recusar</button>
+              </div>
+            </section>
+
+            <section class="invite" aria-labelledby="h-invite">
+              <h2 id="h-invite" class="h3">Link do paciente</h2>
+              <p>
+                Quem abrir este link entra na sala de espera. Só você decide
+                quem entra.
+              </p>
+              <div class="linkbox">
+                <label class="sr-only" for="lnk">Link do paciente</label>
+                <input
+                  id="lnk"
+                  readonly
+                  value="https://teleconsulta-8cv.pages.dev/consulta/7cb886bf-314c-4209-8630-01dcb571bb7d"
+                />
+                <button class="btn btn-secondary" type="button" data-copy>
+                  <svg class="i"><use href="#copy" /></svg><span>Copiar</span>
+                </button>
+              </div>
+              <p class="live" role="status" data-copy-status></p>
+              <p class="row"><a href="#">Abrir como paciente em nova aba</a></p>
+            </section>
+
+            <div class="notify">
+              <div class="switch">
+                <span id="lb-sound"
+                  >Tocar um aviso quando o paciente chegar</span
+                ><button
+                  type="button"
+                  aria-pressed="true"
+                  aria-labelledby="lb-sound"
+                ></button>
+              </div>
+              <p class="hint">
+                O título da aba também muda, para você perceber de outra janela.
+              </p>
+            </div>
+          </div>
+        </div>
+      </main>
+      <div class="wrap" style="padding-bottom: 32px">
+        <aside
+          aria-label="Estado de demonstração"
+          class="demo"
+          style="
+            position: static;
+            border: 1px dashed var(--control);
+            border-radius: 8px;
+          "
+        >
+          <strong>Estado:</strong>
+          <button type="button" data-room="free">Sala livre</button>
+          <button type="button" data-room="waiting" aria-pressed="true">
+            Paciente esperando
+          </button>
+          <button type="button" data-room="problem">Reconectando</button>
+        </aside>
+      </div>
+    </div>
+
+    <!-- ============================ ENTRADA DO PACIENTE ============================ -->
+    <div class="screen" id="patient" hidden>
+      <header class="top"><a class="wordmark" href="#">Teleconsulta</a></header>
+      <main class="wrap">
+        <div class="patient">
+          <section>
+            <h1>Sua consulta por vídeo</h1>
+            <p class="intro">
+              Diga como quer ser chamado e confira a câmera. O médico recebe um
+              aviso quando você entrar.
+            </p>
+            <form onsubmit="return false;">
+              <div class="field">
+                <label for="nome">Seu nome</label>
+                <input
+                  class="input"
+                  id="nome"
+                  autocomplete="given-name"
+                  value="Lyara"
+                  aria-describedby="nome-hint"
+                />
+                <span class="hint" id="nome-hint"
+                  >É o nome que o médico vai ver. Use um nome fictício.</span
+                >
+              </div>
+              <div class="permission" data-p="pre">
+                <h2>Câmera e microfone</h2>
+                <p>
+                  O navegador vai perguntar se a consulta pode usar a câmera e o
+                  microfone. Escolha Permitir.
+                </p>
+                <div>
+                  <button class="btn btn-secondary" type="button">
+                    <svg class="i"><use href="#cam" /></svg>Ligar câmera e
+                    microfone
+                  </button>
+                </div>
+              </div>
+              <div
+                class="toggles"
+                role="group"
+                aria-label="Câmera e microfone"
+                data-p="on"
+                hidden
+              >
+                <button class="toggle" type="button" aria-pressed="true">
+                  <svg class="i on"><use href="#mic" /></svg
+                  ><svg class="i off"><use href="#mic-off" /></svg>Microfone
+                </button>
+                <button class="toggle" type="button" aria-pressed="true">
+                  <svg class="i on"><use href="#cam" /></svg
+                  ><svg class="i off"><use href="#cam-off" /></svg>Câmera
+                </button>
+              </div>
+              <div
+                class="permission"
+                data-tone="problem"
+                role="alert"
+                data-p="denied"
+                hidden
+              >
+                <h2>O navegador bloqueou a câmera e o microfone</h2>
+                <p>
+                  Sem o microfone, o médico não consegue ouvir você. Para
+                  liberar:
+                </p>
+                <ol>
+                  <li>Toque no cadeado ao lado do endereço do site.</li>
+                  <li>Em Câmera e Microfone, escolha Permitir.</li>
+                  <li>Volte aqui e toque em Tentar de novo.</li>
+                </ol>
+                <div>
+                  <button class="btn btn-secondary" type="button">
+                    Tentar de novo
+                  </button>
+                </div>
+              </div>
+              <div style="display: grid; gap: 12px; justify-items: start">
+                <button class="btn btn-primary btn-lg" type="submit">
+                  Entrar na sala de espera
+                </button>
+                <p class="hint">
+                  Você espera numa sala. A chamada começa quando o médico
+                  admitir você.
+                </p>
+              </div>
+            </form>
+          </section>
+          <section class="preview" aria-labelledby="h-prev">
+            <h2 id="h-prev">Assim o médico vai ver você</h2>
+            <div class="video">
+              <div class="placeholder" data-p="pre">
+                <svg class="i" style="width: 32px; height: 32px">
+                  <use href="#cam" /></svg
+                ><span>Sua imagem aparece aqui quando a câmera ligar.</span>
+              </div>
+              <div class="placeholder" data-p="denied" hidden>
+                <svg class="i" style="width: 32px; height: 32px">
+                  <use href="#lock" /></svg
+                ><span>Câmera bloqueada pelo navegador.</span>
+              </div>
+              <div class="who" data-p="on" hidden>
+                <div class="avatar" aria-hidden="true">L</div>
+              </div>
+              <span class="tag" data-name>Lyara</span>
+            </div>
+          </section>
+        </div>
+      </main>
+      <div class="wrap" style="padding-bottom: 32px">
+        <aside
+          aria-label="Estado de demonstração"
+          class="demo"
+          style="
+            position: static;
+            border: 1px dashed var(--control);
+            border-radius: 8px;
+          "
+        >
+          <strong>Estado:</strong>
+          <button type="button" data-perm="pre" aria-pressed="true">
+            Antes de ligar
+          </button>
+          <button type="button" data-perm="on">Câmera ligada</button>
+          <button type="button" data-perm="denied">Permissão negada</button>
+        </aside>
+      </div>
+    </div>
+
+    <!-- ============================ SALA DE ESPERA (PACIENTE) ============================ -->
+    <div class="screen" id="wait" hidden>
+      <header class="top"><a class="wordmark" href="#">Teleconsulta</a></header>
+      <main class="wrap">
+        <div class="waiting">
+          <section
+            class="plate"
+            data-tone="waiting"
+            aria-live="polite"
+            aria-labelledby="w-title"
+            data-wait="plate"
+          >
+            <span class="state" data-w="state"
+              >Você está na sala de espera</span
+            >
+            <h1
+              id="w-title"
+              style="
+                font-size: var(--t-xl);
+                margin-top: 12px;
+                letter-spacing: -0.015em;
+              "
+              data-w="title"
+            >
+              O médico já sabe que você chegou
+            </h1>
+            <p data-w="body">
+              A chamada começa assim que ele admitir você. Mantenha esta página
+              aberta.
+            </p>
+            <div class="actions" data-w="actions" hidden>
+              <a class="btn btn-secondary" href="#">Voltar para o início</a>
+            </div>
+          </section>
+          <div class="mini" data-w="mini">
+            <div class="video">
+              <div class="who">
+                <div class="avatar" aria-hidden="true">L</div>
+              </div>
+              <span class="tag">Você</span>
+            </div>
+            <div>
+              <ol class="steps">
+                <li class="done">Você entrou</li>
+                <li class="done">O médico foi avisado</li>
+                <li class="now">Chamada</li>
+              </ol>
+              <p class="hint" style="margin-top: 16px">
+                <a href="#">Sair da sala de espera</a>
+              </p>
+            </div>
+          </div>
+        </div>
+      </main>
+      <div class="wrap" style="padding-bottom: 32px">
+        <aside
+          aria-label="Estado de demonstração"
+          class="demo"
+          style="
+            position: static;
+            border: 1px dashed var(--control);
+            border-radius: 8px;
+          "
+        >
+          <strong>Estado:</strong>
+          <button type="button" data-wait-state="waiting" aria-pressed="true">
+            Esperando
+          </button>
+          <button type="button" data-wait-state="denied">
+            Entrada recusada
+          </button>
+        </aside>
+      </div>
+    </div>
+
+    <!-- ============================ CÂMERA E MICROFONE ============================ -->
+    <div class="screen" id="check" hidden>
+      <header class="top"><a class="wordmark" href="#">Teleconsulta</a></header>
+      <main class="wrap">
+        <div class="check">
+          <h1>Câmera e microfone</h1>
+          <section aria-label="Sua câmera">
+            <div class="video">
+              <div class="who">
+                <div class="avatar" aria-hidden="true">DR</div>
+              </div>
+              <span class="tag">Você</span>
+            </div>
+          </section>
+          <section aria-labelledby="h-ready">
+            <div class="ready" role="status" data-c="box">
+              <svg class="i" style="margin-top: 2px" data-c="icon">
+                <use href="#i-check" /></svg
+              ><span
+                class="spin"
+                data-c="spin"
+                aria-hidden="true"
+                hidden
+                style="margin-top: 3px"
+              ></span>
+              <div>
+                <span id="h-ready" data-c="title"
+                  >Tudo pronto para uma consulta</span
+                >
+                <p data-c="body">
+                  A câmera aparece, o microfone capta sua voz e o som de teste
+                  tocou.
+                </p>
+              </div>
+            </div>
+            <div class="rows">
+              <div>
+                <div class="head">
+                  <strong><label for="sel-cam">Câmera</label></strong
+                  ><span class="ok"
+                    ><svg class="i"><use href="#i-check" /></svg>Imagem
+                    chegando</span
+                  >
+                </div>
+                <select class="select" id="sel-cam">
+                  <option>Logitech C270 HD Webcam</option>
+                </select>
+              </div>
+              <div>
+                <div class="head">
+                  <strong><label for="sel-mic">Microfone</label></strong
+                  ><span class="ok" data-c="micok"
+                    ><svg class="i"><use href="#i-check" /></svg>Captando sua
+                    voz</span
+                  ><span class="warnrow" data-c="micwarn" hidden
+                    ><svg class="i"><use href="#alert" /></svg>Nenhum som
+                    captado</span
+                  ><span class="checking" data-c="micchk" hidden
+                    >Verificando…</span
+                  >
+                </div>
+                <select class="select" id="sel-mic">
+                  <option>Fifine USB Microphone</option>
+                </select>
+                <div
+                  class="meter"
+                  role="meter"
+                  aria-label="Nível do microfone"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  aria-valuenow="55"
+                >
+                  <span class="lit"></span><span class="lit"></span
+                  ><span class="lit"></span><span class="lit"></span
+                  ><span class="lit"></span><span class="lit"></span
+                  ><span class="lit"></span><span class="lit"></span
+                  ><span class="lit"></span><span class="lit"></span
+                  ><span class="lit"></span><span></span><span></span
+                  ><span></span><span></span><span></span><span></span
+                  ><span></span><span></span><span></span>
+                </div>
+                <p class="hint" data-c="michint" hidden>
+                  Fale algo em voz alta. Se nada acender, escolha outro
+                  microfone ou confira se o fone não está no mudo.
+                </p>
+                <div class="switch">
+                  <span id="lb-loop">Ouvir minha voz em tempo real</span
+                  ><button
+                    type="button"
+                    aria-pressed="false"
+                    aria-labelledby="lb-loop"
+                  ></button>
+                </div>
+              </div>
+              <div>
+                <div class="head">
+                  <strong><label for="sel-out">Saída de som</label></strong
+                  ><span class="ok"
+                    ><svg class="i"><use href="#i-check" /></svg>Som de teste
+                    tocou</span
+                  >
+                </div>
+                <select class="select" id="sel-out">
+                  <option>Alto-falantes (Realtek)</option>
+                </select>
+                <div>
+                  <button class="btn btn-secondary" type="button">
+                    <svg class="i"><use href="#volume" /></svg>Tocar som de
+                    teste
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+      <div class="wrap" style="padding-bottom: 32px">
+        <aside
+          aria-label="Estado de demonstração"
+          class="demo"
+          style="
+            position: static;
+            border: 1px dashed var(--control);
+            border-radius: 8px;
+          "
+        >
+          <strong>Estado:</strong>
+          <button type="button" data-chk="checking">Verificando</button>
+          <button type="button" data-chk="ready" aria-pressed="true">
+            Tudo pronto
+          </button>
+          <button type="button" data-chk="nomic">Microfone sem som</button>
+        </aside>
+      </div>
+    </div>
+
+    <!-- ============================ CHAMADA ============================ -->
+    <div class="screen" id="call" hidden>
+      <main class="call" data-variant="normal">
+        <h1 class="sr-only">Chamada com Lyara</h1>
+        <div class="callbar-top">
+          <div class="who-top">
+            Lyara
+            <span class="mono" aria-label="Duração 12 minutos e 4 segundos"
+              >12:04</span
+            >
+          </div>
+          <span style="color: var(--call-ink-2)">Teleconsulta</span>
+        </div>
+        <div class="stage">
+          <div class="who">
+            <div class="avatar" aria-hidden="true">L</div>
+            <span class="camoff">Lyara desligou a câmera</span>
+          </div>
+          <div class="reconnect" role="status">
+            <svg class="i"><use href="#wifi-off" /></svg>Reconectando…
+          </div>
+          <div class="self">
+            <div
+              class="avatar"
+              aria-hidden="true"
+              style="
+                width: 44px;
+                height: 44px;
+                font-size: 1rem;
+                background: #263631;
+              "
+            >
+              DR
+            </div>
+            <span>Você</span
+            ><span class="muted" data-selfmuted hidden
+              ><svg class="i"><use href="#mic-off" /></svg
+              ><span class="sr-only">Seu microfone está desligado</span></span
+            >
+          </div>
+        </div>
+        <div class="controls" role="group" aria-label="Controles da chamada">
+          <button class="toggle" type="button" aria-pressed="true" data-callmic>
+            <svg class="i on"><use href="#mic" /></svg
+            ><svg class="i off"><use href="#mic-off" /></svg
+            ><span class="label">Microfone</span>
+          </button>
+          <button class="toggle" type="button" aria-pressed="true">
+            <svg class="i on"><use href="#cam" /></svg
+            ><svg class="i off"><use href="#cam-off" /></svg
+            ><span class="label">Câmera</span>
+          </button>
+          <button class="btn hangup" type="button">
+            <svg class="i"><use href="#hangup" /></svg
+            ><span class="label">Encerrar chamada</span>
+          </button>
+        </div>
+      </main>
+      <div class="wrap" style="padding: 24px 24px 32px">
+        <aside
+          aria-label="Estado de demonstração"
+          class="demo"
+          style="
+            position: static;
+            border: 1px dashed var(--control);
+            border-radius: 8px;
+          "
+        >
+          <strong>Estado:</strong>
+          <button type="button" data-call="normal" aria-pressed="true">
+            Em chamada
+          </button>
+          <button type="button" data-call="camoff">
+            Câmera do outro desligada
+          </button>
+          <button type="button" data-call="reconnecting">Reconectando</button>
+        </aside>
+      </div>
+    </div>
+
+    <!-- ============================ FIM E ESTADOS ============================ -->
+    <div class="screen" id="end" hidden>
+      <header class="top"><a class="wordmark" href="#">Teleconsulta</a></header>
+      <main class="wrap">
+        <section class="endstate" aria-labelledby="e1">
+          <svg
+            class="art"
+            viewBox="0 0 168 84"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <rect x="4" y="14" width="64" height="48" rx="6" />
+            <rect x="100" y="14" width="64" height="48" rx="6" />
+            <path d="M68 38h10m12 0h10" />
+            <circle cx="36" cy="34" r="8" />
+            <path d="M22 56c2-8 8-12 14-12s12 4 14 12" />
+            <circle cx="132" cy="34" r="8" />
+            <path d="M118 56c2-8 8-12 14-12s12 4 14 12" />
+            <circle cx="84" cy="38" r="3" fill="#0F766E" stroke="#0F766E" />
+          </svg>
+          <h1 id="e1">Chamada encerrada</h1>
+          <p>Lyara encerrou a chamada. A consulta durou 12 min 04 s.</p>
+          <div class="actions">
+            <button class="btn btn-primary" type="button">
+              Criar nova consulta</button
+            ><a href="#">Voltar para o início</a>
+          </div>
+        </section>
+
+        <section
+          class="endstate"
+          aria-labelledby="e2"
+          style="border-top: 1px solid var(--line)"
+        >
+          <svg
+            class="art"
+            viewBox="0 0 168 84"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <rect x="44" y="10" width="80" height="60" rx="6" />
+            <path d="M44 24h80" />
+            <circle cx="54" cy="17" r="1.5" />
+            <circle cx="61" cy="17" r="1.5" />
+            <path d="M72 40l24 16m0-16L72 56" />
+            <circle cx="124" cy="70" r="3" fill="#0F766E" stroke="#0F766E" />
+          </svg>
+          <h1 id="e2">Esta consulta não existe mais</h1>
+          <p>
+            O link pode ter expirado ou o servidor reiniciou. Peça um novo link
+            ao médico.
+          </p>
+          <div class="actions">
+            <a class="btn btn-secondary" href="#">Voltar para o início</a>
+          </div>
+        </section>
+
+        <section
+          class="endstate"
+          aria-labelledby="e3"
+          style="border-top: 1px solid var(--line)"
+        >
+          <h1 id="e3" class="sr-only">Criando a consulta</h1>
+          <button
+            class="btn btn-primary btn-lg"
+            type="button"
+            aria-disabled="true"
+            style="opacity: 0.85"
+          >
+            Criar uma consulta de demonstração
+          </button>
+          <p class="busy" role="status">
+            <span class="spin" aria-hidden="true"></span>Ligando o servidor. Na
+            primeira vez do dia isso leva até um minuto.
+          </p>
+          <p class="elapsed" aria-hidden="true">15 s</p>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      // Demo-only wiring: switches screens and states. Not part of the product.
+      const screens = document.querySelectorAll('.screen');
+      const tabs = document.querySelectorAll('.demo [data-screen]');
+      function show(id) {
+        screens.forEach((s) => {
+          s.hidden = s.id !== id;
+        });
+        tabs.forEach((t) =>
+          t.setAttribute('aria-pressed', String(t.dataset.screen === id)),
+        );
+        history.replaceState(null, '', '#' + id);
+      }
+      tabs.forEach((t) =>
+        t.addEventListener('click', () => show(t.dataset.screen)),
+      );
+      show(
+        (location.hash || '#home').slice(1).split('?')[0] in
+          { home: 1, doctor: 1, patient: 1, wait: 1, check: 1, call: 1, end: 1 }
+          ? location.hash.slice(1)
+          : 'home',
+      );
+
+      document
+        .querySelectorAll('.toggle')
+        .forEach((b) =>
+          b.addEventListener('click', () =>
+            b.setAttribute(
+              'aria-pressed',
+              String(b.getAttribute('aria-pressed') !== 'true'),
+            ),
+          ),
+        );
+      document
+        .querySelectorAll('.switch button')
+        .forEach((b) =>
+          b.addEventListener('click', () =>
+            b.setAttribute(
+              'aria-pressed',
+              String(b.getAttribute('aria-pressed') !== 'true'),
+            ),
+          ),
+        );
+
+      const room = document.getElementById('doctor');
+      const roomCopy = {
+        free: {
+          tone: 'free',
+          state: 'Sala livre',
+          title: 'Ninguém na sala de espera',
+          body: 'Envie o link abaixo. Quando o paciente entrar, o nome dele aparece aqui.',
+          step3: 'Esperando o paciente',
+        },
+        waiting: {
+          tone: 'waiting',
+          state: 'Na sala de espera',
+          title: 'Lyara está esperando',
+          body: 'Chegou às 21:12. Admita quando estiver pronto.',
+          step3: 'Paciente na sala de espera',
+        },
+        problem: {
+          tone: 'problem',
+          state: 'Sem conexão com o servidor',
+          title: 'Lyara está esperando',
+          body: 'Admitir volta a funcionar quando a conexão voltar. Não feche esta página.',
+          step3: 'Paciente na sala de espera',
+        },
+      };
+      function setRoom(k) {
+        const c = roomCopy[k];
+        room.querySelector('.plate').dataset.tone = c.tone;
+        for (const key of ['state', 'title', 'body', 'step3'])
+          room.querySelector(`[data-t="${key}"]`).textContent = c[key];
+        room.querySelector('[data-show="actions"]').hidden = k === 'free';
+        room.querySelector('[data-show="problem"]').hidden = k !== 'problem';
+        room.querySelector('[data-copy]').className =
+          'btn ' + (k === 'free' ? 'btn-primary' : 'btn-secondary');
+        room
+          .querySelectorAll('[data-room]')
+          .forEach((b) =>
+            b.setAttribute('aria-pressed', String(b.dataset.room === k)),
+          );
+      }
+      room
+        .querySelectorAll('[data-room]')
+        .forEach((b) =>
+          b.addEventListener('click', () => setRoom(b.dataset.room)),
+        );
+
+      const wait = document.getElementById('wait');
+      const waitCopy = {
+        waiting: {
+          tone: 'waiting',
+          state: 'Você está na sala de espera',
+          title: 'O médico já sabe que você chegou',
+          body: 'A chamada começa assim que ele admitir você. Mantenha esta página aberta.',
+        },
+        denied: {
+          tone: 'free',
+          state: 'Entrada não admitida',
+          title: 'O médico não admitiu a entrada',
+          body: 'Se você estava esperando esta consulta, peça um novo link ao médico.',
+        },
+      };
+      function setWait(k) {
+        const c = waitCopy[k];
+        wait.querySelector('[data-wait="plate"]').dataset.tone = c.tone;
+        for (const key of ['state', 'title', 'body'])
+          wait.querySelector(`[data-w="${key}"]`).textContent = c[key];
+        wait.querySelector('[data-w="actions"]').hidden = k !== 'denied';
+        wait.querySelector('[data-w="mini"]').hidden = k === 'denied';
+        wait
+          .querySelectorAll('[data-wait-state]')
+          .forEach((b) =>
+            b.setAttribute('aria-pressed', String(b.dataset.waitState === k)),
+          );
+      }
+      wait
+        .querySelectorAll('[data-wait-state]')
+        .forEach((b) =>
+          b.addEventListener('click', () => setWait(b.dataset.waitState)),
+        );
+
+      const call = document.querySelector('.call');
+      document.querySelectorAll('[data-call]').forEach((b) =>
+        b.addEventListener('click', () => {
+          call.dataset.variant = b.dataset.call;
+          document
+            .querySelectorAll('[data-call]')
+            .forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+        }),
+      );
+
+      // Copy: the button text changes and a status region announces it (icon swap alone is silent).
+      const copyBtn = room.querySelector('[data-copy]');
+      const copyStatus = room.querySelector('[data-copy-status]');
+      copyBtn.addEventListener('click', () => {
+        copyBtn.querySelector('use').setAttribute('href', '#i-check');
+        copyBtn.querySelector('span').textContent = 'Copiado';
+        copyStatus.textContent = 'Link copiado.';
+        setTimeout(() => {
+          copyBtn.querySelector('use').setAttribute('href', '#copy');
+          copyBtn.querySelector('span').textContent = 'Copiar';
+          copyStatus.textContent = '';
+        }, 2000);
+      });
+
+      const patient = document.getElementById('patient');
+      function setPerm(k) {
+        patient.querySelectorAll('[data-p]').forEach((el) => {
+          el.hidden = el.dataset.p !== k;
+        });
+        patient
+          .querySelectorAll('[data-perm]')
+          .forEach((b) =>
+            b.setAttribute('aria-pressed', String(b.dataset.perm === k)),
+          );
+      }
+      patient
+        .querySelectorAll('[data-perm]')
+        .forEach((b) =>
+          b.addEventListener('click', () => setPerm(b.dataset.perm)),
+        );
+
+      const chk = document.getElementById('check');
+      const chkCopy = {
+        checking: {
+          title: 'Verificando câmera, microfone e som',
+          body: 'Leva poucos segundos.',
+          icon: '',
+          tone: '',
+        },
+        ready: {
+          title: 'Tudo pronto para uma consulta',
+          body: 'A câmera aparece, o microfone capta sua voz e o som de teste tocou.',
+          icon: '#i-check',
+          tone: '',
+        },
+        nomic: {
+          title: 'Falta o microfone',
+          body: 'A câmera e o som estão funcionando, mas o microfone não captou nada ainda.',
+          icon: '#alert',
+          tone: 'problem',
+        },
+      };
+      function setChk(k) {
+        const c = chkCopy[k],
+          q = (s) => chk.querySelector(`[data-c="${s}"]`);
+        q('title').textContent = c.title;
+        q('body').textContent = c.body;
+        q('icon').hidden = !c.icon;
+        if (c.icon) q('icon').querySelector('use').setAttribute('href', c.icon);
+        q('spin').hidden = !!c.icon;
+        q('box').style.background = c.tone ? 'var(--amber-bg)' : '';
+        q('box').style.color = c.tone ? 'var(--amber-ink)' : '';
+        q('micok').hidden = k !== 'ready';
+        q('micwarn').hidden = k !== 'nomic';
+        q('micchk').hidden = k !== 'checking';
+        q('michint').hidden = k !== 'nomic';
+        const meter = chk.querySelector('.meter');
+        const lit = k === 'ready' ? 11 : 0;
+        meter.setAttribute('aria-valuenow', String(lit * 5));
+        meter
+          .querySelectorAll('span')
+          .forEach((s, i) => s.classList.toggle('lit', i < lit));
+        chk
+          .querySelectorAll('[data-chk]')
+          .forEach((b) =>
+            b.setAttribute('aria-pressed', String(b.dataset.chk === k)),
+          );
+      }
+      chk
+        .querySelectorAll('[data-chk]')
+        .forEach((b) =>
+          b.addEventListener('click', () => setChk(b.dataset.chk)),
+        );
+
+      const callMic = document.querySelector('[data-callmic]');
+      callMic.addEventListener('click', () => {
+        document.querySelector('[data-selfmuted]').hidden =
+          callMic.getAttribute('aria-pressed') === 'true';
+      });
+
+      const nome = document.getElementById('nome');
+      nome.addEventListener('input', () => {
+        document.querySelector('[data-name]').textContent =
+          nome.value.trim() || 'Seu nome';
+      });
+    </script>
+  </body>
+</html>

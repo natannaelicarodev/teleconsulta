@@ -82,14 +82,14 @@ Regras:
 - Componentes não chamam `RTCPeerConnection` diretamente; falam com a máquina de estados. O lint bloqueia `apps/web` de importar `@teleconsulta/webrtc` e de usar o global `RTCPeerConnection`. Tipos de WebRTC que a UI precisar são reexportados por `call-machine`.
 - Todo evento de Socket.IO tem schema em `libs/shared/contracts` e é validado com Zod nos dois lados.
 - O servidor nunca recebe mídia. Vídeo, áudio e chat (RTCDataChannel) vão direto entre os navegadores.
-- Credenciais TURN são geradas no servidor com validade curta, pela API do Cloudflare Realtime TURN (`GET /ice-servers`). Nunca colocar segredo no front.
+- Credenciais TURN são criadas no servidor pela API da Metered: uma credencial compartilhada de validade limitada (4 h), com rotação (ADR 0011), entregue pelo `GET /ice-servers` só a participantes de consulta com paciente admitido. A `secretKey` da Metered nunca sai do servidor nem aparece em log. Nunca colocar segredo no front.
 
 ## Infraestrutura (custo zero, sem cartão)
 
 - Front: Cloudflare Pages, deploy por GitHub Actions (Direct Upload com wrangler, job `deploy-web`) só depois do CI passar: preview no PR, produção na `main`. Sem integração Git do Pages. Guia: `docs/deploy/cloudflare-pages.md`.
 - Sinalização: Railway (plano Free), definido em `.railway/railway.ts` (IaC, ADR 0004). Mudou o arquivo: `railway config plan` e `railway config apply` (manual). Sem `railway.json` (descontinuado). Build: `apps/signaling/dist/main.js` (esbuild empacota as libs). Guia: `docs/deploy/railway.md`.
 - O servidor dorme quando fica ocioso: o front precisa mostrar "acordando o servidor" e tentar de novo sozinho.
-- STUN/TURN: Cloudflare Realtime TURN (plano gratuito)
+- STUN: `stun.cloudflare.com` (público, sem conta). TURN: Metered (plano gratuito, sem cartão, 500 MB por mês; ADR 0011)
 - CI/CD: GitHub Actions em repositório público
 - Não sugira serviços pagos nem que peçam cartão de crédito.
 

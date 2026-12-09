@@ -70,7 +70,7 @@ Confira que as diferenças são só as do PR (na Etapa 2, só `ALLOWED_ORIGINS`)
 
 ## Segredos do TURN
 
-`CLOUDFLARE_TURN_KEY_ID` e `CLOUDFLARE_TURN_API_TOKEN` (Etapa 3, [ADR 0011](../adr/0011-credenciais-turn.md)) são segredos: os valores ficam só no painel do Railway, e o `railway.ts` marca as duas com `preserve()`. Crie as duas no painel **antes** do `plan`/`apply` e do merge (passo a passo em [cloudflare-turn.md](cloudflare-turn.md)). Sem elas, o servidor para na subida em produção, como com `ALLOWED_ORIGINS`.
+`METERED_APP_NAME` e `METERED_SECRET_KEY` (Etapa 3, [ADR 0011](../adr/0011-credenciais-turn.md)) ficam só no painel do Railway, e o `railway.ts` marca as duas com `preserve()`. A Secret Key é segredo. Crie as duas no painel **antes** do `plan`/`apply` e do merge (passo a passo em [metered-turn.md](metered-turn.md)). Sem elas, o servidor para na subida em produção, como com `ALLOWED_ORIGINS`.
 
 Não defina `NODE_ENV` nas variáveis do serviço: elas também valem durante o build, e com `NODE_ENV=production` o `npm ci` deixa de fora as `devDependencies` de que o build precisa (`nx`, `esbuild`).
 

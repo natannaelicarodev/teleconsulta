@@ -1,0 +1,1105 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Início — Teleconsulta</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <script id="tailwind-config">
+      /** @type {import('tailwindcss').Config} */
+      globalThis.tailwind = globalThis.tailwind || {};
+      globalThis.tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              background: '#F8FAF9',
+              'on-background': '#1E293B',
+              surface: '#FFFFFF',
+              'on-surface': '#1E293B',
+              'surface-subtle': '#E8F3F0',
+              'on-surface-subtle': '#131D1C',
+              'surface-muted': '#D9E5E2',
+              'on-surface-muted': '#3E4947',
+              primary: '#0F766E',
+              'on-primary': '#FFFFFF',
+              'primary-hover': '#00504A',
+              'on-primary-hover': '#FFFFFF',
+              'primary-container': '#E8F3F0',
+              'on-primary-container': '#003733',
+              destructive: '#B91C1C',
+              'on-destructive': '#FFFFFF',
+              'destructive-container': '#FFEDEA',
+              'on-destructive-container': '#93000B',
+              outline: '#BDC9C6',
+              'outline-strong': '#889391',
+              'focus-ring': '#0F766E',
+              'video-surface': '#111C2D',
+              'on-video-surface': '#F8FAF9',
+              'call-background': '#0B1215',
+              'call-surface': '#162026',
+              'on-call-surface': '#F8FAF9',
+              'call-border': '#2B3A42',
+              'warning-container': '#FEF3C7',
+              'on-warning-container': '#78350F',
+              'warning-border': '#D97706',
+              'hero-surface': '#F5F6F2',
+            },
+            borderRadius: {
+              sm: '4px',
+              DEFAULT: '8px',
+              md: '8px',
+              lg: '12px',
+              full: '9999px',
+            },
+            spacing: {
+              'gutter-xs': '4px',
+              'gutter-sm': '8px',
+              'gutter-md': '16px',
+              'gutter-lg': '24px',
+              'gutter-xl': '32px',
+              section: '48px',
+              'page-margin': '20px',
+            },
+            fontFamily: {
+              display: ['"Atkinson Hyperlegible Next"', 'sans-serif'],
+              headline: ['"Atkinson Hyperlegible Next"', 'sans-serif'],
+              title: ['"Lexend"', 'sans-serif'],
+              body: ['"Lexend"', 'sans-serif'],
+              label: ['"Lexend"', 'sans-serif'],
+              mono: ['"Red Hat Mono"', 'monospace'],
+            },
+            fontSize: {
+              'display-lg': [
+                '40px',
+                {
+                  lineHeight: '48px',
+                  letterSpacing: '-0.5px',
+                  fontWeight: '700',
+                },
+              ],
+              'display-lg-mobile': [
+                '28px',
+                {
+                  lineHeight: '34px',
+                  letterSpacing: '-0.25px',
+                  fontWeight: '700',
+                },
+              ],
+              'headline-lg': [
+                '28px',
+                {
+                  lineHeight: '36px',
+                  letterSpacing: '-0.25px',
+                  fontWeight: '700',
+                },
+              ],
+              'headline-md': [
+                '22px',
+                { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' },
+              ],
+              'title-md': [
+                '16px',
+                { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' },
+              ],
+              'body-lg': [
+                '18px',
+                { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' },
+              ],
+              'body-md': [
+                '16px',
+                { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' },
+              ],
+              'body-sm': [
+                '14px',
+                { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' },
+              ],
+              'label-lg': [
+                '15px',
+                { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' },
+              ],
+              'label-md': [
+                '14px',
+                { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' },
+              ],
+              'label-sm': [
+                '12px',
+                {
+                  lineHeight: '16px',
+                  letterSpacing: '0.1px',
+                  fontWeight: '500',
+                },
+              ],
+              'mono-sm': [
+                '13px',
+                { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' },
+              ],
+            },
+            transitionDuration: {
+              'state-change': '150ms',
+              'surface-enter': '200ms',
+            },
+            transitionDelay: {
+              'state-change': '0ms',
+              'surface-enter': '0ms',
+            },
+            transitionTimingFunction: {
+              'state-change': 'ease-out',
+              'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+            },
+          },
+        },
+      };
+      if (typeof module !== 'undefined')
+        module.exports = globalThis.tailwind.config;
+    </script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@600;700&amp;family=Lexend:wght@400;500;600&amp;family=Red+Hat+Mono:wght@400;500&amp;display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block"
+      rel="stylesheet"
+    />
+    <style>
+      .material-symbols-outlined,
+      .material-symbols-rounded,
+      .material-symbols-sharp,
+      .material-icons {
+        display: inline-block;
+        width: 1em;
+        height: 1em;
+        line-height: 1 !important;
+        box-sizing: content-box;
+        overflow: hidden;
+        white-space: nowrap;
+        direction: ltr;
+        vertical-align: middle;
+      }
+    </style>
+  </head>
+  <body class="bg-background text-on-background font-body antialiased">
+    <div
+      class="min-h-[1024px] flex flex-col"
+      data-stitch-vh="min-h-[1024px]===min-h-screen"
+    >
+      <!-- 1. Header -->
+      <header class="w-full border-b border-outline bg-background">
+        <div
+          class="max-w-5xl mx-auto px-gutter-md sm:px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md"
+        >
+          <a
+            href="#"
+            class="font-headline text-headline-md text-on-background rounded px-gutter-xs py-gutter-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+          >
+            <span data-design-text-token="headline-md">Teleconsulta</span>
+          </a>
+
+          <nav
+            aria-label="Navegação principal"
+            class="flex flex-wrap items-center gap-gutter-md sm:gap-gutter-lg"
+          >
+            <a
+              href="#como-funciona"
+              class="font-body text-label-md text-on-surface-muted hover:text-on-background rounded px-gutter-xs py-gutter-xs transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+            >
+              <span data-design-text-token="label-md">Como funciona</span>
+            </a>
+            <a
+              href="#tecnologia"
+              class="font-body text-label-md text-on-surface-muted hover:text-on-background rounded px-gutter-xs py-gutter-xs transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+            >
+              <span data-design-text-token="label-md">Tecnologia</span>
+            </a>
+            <a
+              href="https://github.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="font-body text-label-md text-on-surface-muted hover:text-on-background rounded px-gutter-xs py-gutter-xs transition-colors duration-state-change ease-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+            >
+              <span data-design-text-token="label-md">GitHub</span>
+            </a>
+            <a
+              href="../sala-do-medico-vazia/SalaDoMedicoVazia.html"
+              data-component-id="button-primary"
+              data-component-type="button"
+              data-component-variant="primary"
+              class="inline-flex items-center justify-center rounded bg-primary text-on-primary px-gutter-lg py-gutter-sm min-h-[44px] font-body text-label-lg transition-colors duration-state-change ease-state-change hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+            >
+              <span data-design-text-token="label-lg">Entrar como médico</span>
+            </a>
+          </nav>
+        </div>
+      </header>
+
+      <main class="flex-1">
+        <!-- 2. Split Hero -->
+        <section class="w-full bg-hero-surface py-gutter-xl sm:py-section">
+          <div
+            class="max-w-5xl mx-auto px-gutter-md sm:px-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center"
+          >
+            <!-- Left: Left-aligned headline, copy, CTAs, hint -->
+            <div
+              class="lg:col-span-6 flex flex-col items-start gap-gutter-lg min-w-0"
+            >
+              <div class="flex flex-col items-start gap-gutter-md">
+                <h1
+                  data-component-id="typography-display"
+                  data-component-type="typography"
+                  data-component-variant="display"
+                  data-design-text-token="display-lg"
+                  class="font-headline text-display-lg-mobile sm:text-display-lg text-on-background text-balance"
+                >
+                  Teleconsulta por vídeo, do link à chamada em segundos
+                </h1>
+
+                <p
+                  data-component-id="typography-body"
+                  data-component-type="typography"
+                  data-component-variant="body"
+                  data-design-text-token="body-lg"
+                  class="font-body text-body-md sm:text-body-lg text-on-surface-muted text-pretty max-w-prose"
+                >
+                  O médico cria a consulta, envia o link e admite o paciente. A
+                  chamada acontece direto entre os navegadores.
+                </p>
+              </div>
+
+              <div
+                class="flex flex-col items-start gap-gutter-sm w-full sm:w-auto"
+              >
+                <div
+                  class="flex flex-col items-start gap-gutter-xs w-full sm:w-auto"
+                >
+                  <a
+                    href="../sala-do-medico-vazia/SalaDoMedicoVazia.html"
+                    data-component-id="button-primary"
+                    data-component-type="button"
+                    data-component-variant="primary"
+                    class="inline-flex items-center justify-center w-full sm:w-auto rounded bg-primary text-on-primary px-gutter-lg py-gutter-sm min-h-[44px] font-body text-label-lg transition-colors duration-state-change ease-state-change hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+                  >
+                    <span data-design-text-token="label-lg"
+                      >Iniciar consulta de demonstração</span
+                    >
+                  </a>
+
+                  <a
+                    href="../testar-camera-e-microfone/TestarCameraEMicrofone.html"
+                    class="inline-flex items-center justify-start rounded px-gutter-xs py-gutter-xs min-h-[44px] font-body text-label-md text-primary underline underline-offset-4 transition-colors duration-state-change ease-state-change hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+                  >
+                    <span data-design-text-token="label-md"
+                      >Testar câmera e microfone</span
+                    >
+                  </a>
+                </div>
+
+                <p
+                  data-design-text-token="body-sm"
+                  class="font-body text-body-sm text-on-surface-muted"
+                >
+                  Dica: abra o link do paciente em outra aba ou no celular.
+                </p>
+              </div>
+            </div>
+
+            <!-- Right: Framed mockup of our own call screen inside a subtle light-teal diagonal stripe frame -->
+            <div class="lg:col-span-6 min-w-0">
+              <div
+                class="relative rounded-lg border border-outline bg-surface-subtle p-gutter-md sm:p-gutter-lg overflow-hidden"
+              >
+                <svg
+                  class="absolute inset-0 w-full h-full pointer-events-none"
+                  aria-hidden="true"
+                >
+                  <defs>
+                    <pattern
+                      id="hero-teal-stripes"
+                      width="24"
+                      height="24"
+                      patternUnits="userSpaceOnUse"
+                      patternTransform="rotate(45)"
+                    >
+                      <rect width="10" height="24" fill="#D9E5E2"></rect>
+                    </pattern>
+                  </defs>
+                  <rect
+                    width="100%"
+                    height="100%"
+                    fill="url(#hero-teal-stripes)"
+                  ></rect>
+                </svg>
+
+                <div
+                  class="relative z-10 rounded-lg border border-call-border bg-call-background p-gutter-sm sm:p-gutter-md flex flex-col gap-gutter-sm"
+                >
+                  <!-- Floating notification card: Lyara está na sala de espera + Admitir -->
+                  <div
+                    class="rounded border border-outline bg-surface p-gutter-sm flex flex-wrap items-center justify-between gap-gutter-sm"
+                  >
+                    <div class="flex items-center gap-gutter-sm min-w-0">
+                      <span
+                        class="w-7 h-7 shrink-0 rounded-full bg-primary-container text-on-primary-container flex items-center justify-center font-body text-label-sm"
+                        aria-hidden="true"
+                        >L</span
+                      >
+                      <span
+                        data-design-text-token="label-sm"
+                        class="font-body text-label-sm text-on-surface"
+                        >Lyara está na sala de espera</span
+                      >
+                    </div>
+                    <a
+                      href="../sala-do-medico-aguardando/SalaDoMedicoAguardando.html"
+                      class="inline-flex items-center justify-center rounded bg-primary text-on-primary px-gutter-md py-gutter-xs min-h-[36px] font-body text-label-sm transition-colors duration-state-change ease-state-change hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+                    >
+                      <span data-design-text-token="label-sm">Admitir</span>
+                    </a>
+                  </div>
+
+                  <!-- Dark video area with illustrated avatar initials -->
+                  <div
+                    class="relative w-full aspect-video rounded border border-call-border bg-video-surface flex items-center justify-center overflow-hidden"
+                  >
+                    <!-- Top-left participant pill -->
+                    <div
+                      class="absolute top-gutter-sm left-gutter-sm flex items-center gap-gutter-xs rounded bg-call-background border border-call-border px-gutter-sm py-0.5"
+                    >
+                      <span
+                        data-design-text-token="label-sm"
+                        class="font-body text-label-sm text-on-call-surface"
+                        >Lyara</span
+                      >
+                      <span
+                        class="text-on-call-surface opacity-50"
+                        aria-hidden="true"
+                        >•</span
+                      >
+                      <span
+                        data-design-text-token="mono-sm"
+                        class="font-mono text-mono-sm text-on-call-surface tabular-nums"
+                        >12:04</span
+                      >
+                    </div>
+
+                    <!-- Remote participant illustrated avatar initials -->
+                    <div class="flex flex-col items-center gap-gutter-xs">
+                      <div
+                        class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-call-surface border border-call-border flex items-center justify-center font-headline text-headline-lg text-on-call-surface"
+                      >
+                        L
+                      </div>
+                    </div>
+
+                    <!-- Bottom-right local tile with initial -->
+                    <div
+                      class="absolute bottom-gutter-sm right-gutter-sm w-20 sm:w-24 aspect-video rounded border border-call-border bg-call-surface flex items-center justify-center"
+                    >
+                      <div
+                        class="w-7 h-7 rounded-full bg-primary text-on-primary flex items-center justify-center font-body text-label-sm"
+                      >
+                        M
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Call control bar -->
+                  <div
+                    class="flex items-center justify-center gap-gutter-md sm:gap-gutter-lg rounded bg-call-surface border border-call-border px-gutter-md py-gutter-sm"
+                  >
+                    <div class="flex flex-col items-center gap-gutter-xs">
+                      <span
+                        class="w-9 h-9 rounded-full bg-call-background border border-call-border text-on-call-surface flex items-center justify-center"
+                        aria-hidden="true"
+                      >
+                        <span class="material-symbols-outlined text-[18px]"
+                          >mic</span
+                        >
+                      </span>
+                      <span
+                        data-design-text-token="label-sm"
+                        class="font-body text-label-sm text-on-call-surface"
+                        >Microfone</span
+                      >
+                    </div>
+
+                    <div class="flex flex-col items-center gap-gutter-xs">
+                      <span
+                        class="w-9 h-9 rounded-full bg-call-background border border-call-border text-on-call-surface flex items-center justify-center"
+                        aria-hidden="true"
+                      >
+                        <span class="material-symbols-outlined text-[18px]"
+                          >videocam</span
+                        >
+                      </span>
+                      <span
+                        data-design-text-token="label-sm"
+                        class="font-body text-label-sm text-on-call-surface"
+                        >Câmera</span
+                      >
+                    </div>
+
+                    <div class="flex flex-col items-center gap-gutter-xs">
+                      <span
+                        class="w-9 h-9 rounded-full bg-destructive text-on-destructive flex items-center justify-center"
+                        aria-hidden="true"
+                      >
+                        <span class="material-symbols-outlined text-[18px]"
+                          >call_end</span
+                        >
+                      </span>
+                      <span
+                        data-design-text-token="label-sm"
+                        class="font-body text-label-sm text-on-call-surface"
+                        >Encerrar chamada</span
+                      >
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Como funciona: 3 step tiles with thin line-art illustrations and teal accent dots -->
+        <section
+          id="como-funciona"
+          class="w-full border-t border-outline py-gutter-xl sm:py-section"
+        >
+          <div
+            class="max-w-5xl mx-auto px-gutter-md sm:px-gutter-lg flex flex-col gap-gutter-xl"
+          >
+            <h2
+              data-component-id="typography-headline"
+              data-component-type="typography"
+              data-component-variant="headline"
+              data-design-text-token="headline-lg"
+              class="font-headline text-headline-lg text-on-background"
+            >
+              Como funciona
+            </h2>
+
+            <div
+              class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch"
+            >
+              <!-- Passo 1 -->
+              <article
+                class="rounded-lg border border-outline bg-surface p-gutter-lg flex flex-col justify-between gap-gutter-lg h-full"
+              >
+                <div class="flex flex-col gap-gutter-xs">
+                  <span
+                    data-design-text-token="mono-sm"
+                    class="font-mono text-mono-sm text-primary"
+                    >Passo 1</span
+                  >
+                  <h3
+                    data-design-text-token="title-md"
+                    class="font-body text-title-md text-on-surface"
+                  >
+                    Crie a consulta
+                  </h3>
+                  <p
+                    data-design-text-token="body-sm"
+                    class="font-body text-body-sm text-on-surface-muted text-pretty"
+                  >
+                    Sem cadastro ou instalação. A sala abre pronta para testar
+                    câmera e áudio.
+                  </p>
+                </div>
+
+                <!-- Line-art: browser window with plus sign & teal accent dots -->
+                <div class="w-full pt-gutter-sm">
+                  <svg
+                    viewBox="0 0 260 140"
+                    class="w-full h-auto"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <!-- Subtle guide lines -->
+                    <line
+                      x1="8"
+                      y1="74"
+                      x2="252"
+                      y2="74"
+                      stroke="#D9E5E2"
+                      stroke-width="1"
+                    ></line>
+                    <line
+                      x1="130"
+                      y1="8"
+                      x2="130"
+                      y2="132"
+                      stroke="#D9E5E2"
+                      stroke-width="1"
+                    ></line>
+                    <line
+                      x1="8"
+                      y1="26"
+                      x2="252"
+                      y2="26"
+                      stroke="#E8F3F0"
+                      stroke-width="1"
+                    ></line>
+                    <line
+                      x1="8"
+                      y1="122"
+                      x2="252"
+                      y2="122"
+                      stroke="#E8F3F0"
+                      stroke-width="1"
+                    ></line>
+                    <!-- Browser window -->
+                    <rect
+                      x="46"
+                      y="26"
+                      width="168"
+                      height="96"
+                      rx="8"
+                      fill="#F8FAF9"
+                      stroke="#889391"
+                      stroke-width="1"
+                    ></rect>
+                    <line
+                      x1="46"
+                      y1="46"
+                      x2="214"
+                      y2="46"
+                      stroke="#BDC9C6"
+                      stroke-width="1"
+                    ></line>
+                    <!-- Window dots -->
+                    <circle
+                      cx="58"
+                      cy="36"
+                      r="2.2"
+                      stroke="#889391"
+                      stroke-width="1"
+                    ></circle>
+                    <circle
+                      cx="67"
+                      cy="36"
+                      r="2.2"
+                      stroke="#889391"
+                      stroke-width="1"
+                    ></circle>
+                    <circle
+                      cx="76"
+                      cy="36"
+                      r="2.2"
+                      stroke="#889391"
+                      stroke-width="1"
+                    ></circle>
+                    <!-- Centered plus sign inside subtle rings -->
+                    <circle
+                      cx="130"
+                      cy="84"
+                      r="22"
+                      stroke="#BDC9C6"
+                      stroke-width="1"
+                    ></circle>
+                    <circle
+                      cx="130"
+                      cy="84"
+                      r="14"
+                      fill="#E8F3F0"
+                      stroke="#0F766E"
+                      stroke-width="1"
+                    ></circle>
+                    <line
+                      x1="130"
+                      y1="77"
+                      x2="130"
+                      y2="91"
+                      stroke="#0F766E"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                    ></line>
+                    <line
+                      x1="123"
+                      y1="84"
+                      x2="137"
+                      y2="84"
+                      stroke="#0F766E"
+                      stroke-width="1.5"
+                      stroke-linecap="round"
+                    ></line>
+                    <!-- Teal & neutral accent micro-dots -->
+                    <circle cx="24" cy="74" r="1.8" fill="#0F766E"></circle>
+                    <circle cx="34" cy="74" r="1.4" fill="#889391"></circle>
+                    <circle cx="232" cy="74" r="1.4" fill="#889391"></circle>
+                    <circle cx="238" cy="74" r="1.8" fill="#0F766E"></circle>
+                    <circle cx="214" cy="96" r="1.6" fill="#0F766E"></circle>
+                    <circle cx="214" cy="102" r="1.3" fill="#889391"></circle>
+                    <circle cx="214" cy="108" r="1.3" fill="#889391"></circle>
+                  </svg>
+                </div>
+              </article>
+
+              <!-- Passo 2 -->
+              <article
+                class="rounded-lg border border-outline bg-surface p-gutter-lg flex flex-col justify-between gap-gutter-lg h-full"
+              >
+                <div class="flex flex-col gap-gutter-xs">
+                  <span
+                    data-design-text-token="mono-sm"
+                    class="font-mono text-mono-sm text-primary"
+                    >Passo 2</span
+                  >
+                  <h3
+                    data-design-text-token="title-md"
+                    class="font-body text-title-md text-on-surface"
+                  >
+                    Envie o link
+                  </h3>
+                  <p
+                    data-design-text-token="body-sm"
+                    class="font-body text-body-sm text-on-surface-muted text-pretty"
+                  >
+                    O paciente acessa pelo celular ou navegador e aguarda na
+                    sala de espera.
+                  </p>
+                </div>
+
+                <!-- Line-art: link/chain icon going to a phone & teal accent dots -->
+                <div class="w-full pt-gutter-sm">
+                  <svg
+                    viewBox="0 0 260 140"
+                    class="w-full h-auto"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <!-- Subtle guide lines -->
+                    <line
+                      x1="8"
+                      y1="70"
+                      x2="252"
+                      y2="70"
+                      stroke="#D9E5E2"
+                      stroke-width="1"
+                    ></line>
+                    <line
+                      x1="130"
+                      y1="8"
+                      x2="130"
+                      y2="132"
+                      stroke="#D9E5E2"
+                      stroke-width="1"
+                    ></line>
+                    <line
+                      x1="8"
+                      y1="22"
+                      x2="252"
+                      y2="22"
+                      stroke="#E8F3F0"
+                      stroke-width="1"
+                    ></line>
+                    <line
+                      x1="8"
+                      y1="118"
+                      x2="252"
+                      y2="118"
+                      stroke="#E8F3F0"
+                      stroke-width="1"
+                    ></line>
+                    <!-- Link / chain icon on left -->
+                    <rect
+                      x="44"
+                      y="54"
+                      width="38"
+                      height="32"
+                      rx="8"
+                      fill="#F8FAF9"
+                      stroke="#889391"
+                      stroke-width="1"
+                    ></rect>
+                    <rect
+                      x="52"
+                      y="65"
+                      width="13"
+                      height="10"
+                      rx="5"
+                      stroke="#0F766E"
+                      stroke-width="1.2"
+                    ></rect>
+                    <rect
+                      x="61"
+                      y="65"
+                      width="13"
+                      height="10"
+                      rx="5"
+                      stroke="#889391"
+                      stroke-width="1.2"
+                    ></rect>
+                    <!-- Connecting dashed path to phone -->
+                    <line
+                      x1="82"
+                      y1="70"
+                      x2="162"
+                      y2="70"
+                      stroke="#0F766E"
+                      stroke-width="1"
+                      stroke-dasharray="3 3"
+                    ></line>
+                    <circle cx="130" cy="70" r="3" fill="#0F766E"></circle>
+                    <!-- Phone on right -->
+                    <rect
+                      x="162"
+                      y="22"
+                      width="54"
+                      height="96"
+                      rx="8"
+                      fill="#F8FAF9"
+                      stroke="#889391"
+                      stroke-width="1"
+                    ></rect>
+                    <line
+                      x1="182"
+                      y1="30"
+                      x2="196"
+                      y2="30"
+                      stroke="#BDC9C6"
+                      stroke-width="1.2"
+                      stroke-linecap="round"
+                    ></line>
+                    <rect
+                      x="169"
+                      y="38"
+                      width="40"
+                      height="62"
+                      rx="4"
+                      stroke="#BDC9C6"
+                      stroke-width="1"
+                    ></rect>
+                    <circle
+                      cx="189"
+                      cy="109"
+                      r="2.2"
+                      stroke="#889391"
+                      stroke-width="1"
+                    ></circle>
+                    <!-- Teal & neutral accent micro-dots -->
+                    <circle cx="24" cy="70" r="1.8" fill="#0F766E"></circle>
+                    <circle cx="32" cy="70" r="1.3" fill="#889391"></circle>
+                    <circle cx="130" cy="36" r="1.6" fill="#0F766E"></circle>
+                    <circle cx="130" cy="104" r="1.4" fill="#889391"></circle>
+                    <circle cx="232" cy="70" r="1.8" fill="#0F766E"></circle>
+                    <circle cx="239" cy="70" r="1.3" fill="#889391"></circle>
+                  </svg>
+                </div>
+              </article>
+
+              <!-- Passo 3 -->
+              <article
+                class="rounded-lg border border-outline bg-surface p-gutter-lg flex flex-col justify-between gap-gutter-lg h-full"
+              >
+                <div class="flex flex-col gap-gutter-xs">
+                  <span
+                    data-design-text-token="mono-sm"
+                    class="font-mono text-mono-sm text-primary"
+                    >Passo 3</span
+                  >
+                  <h3
+                    data-design-text-token="title-md"
+                    class="font-body text-title-md text-on-surface"
+                  >
+                    Admita e converse
+                  </h3>
+                  <p
+                    data-design-text-token="body-sm"
+                    class="font-body text-body-sm text-on-surface-muted text-pretty"
+                  >
+                    Você autoriza a entrada e a chamada conecta direto entre os
+                    navegadores.
+                  </p>
+                </div>
+
+                <!-- Line-art: two video tiles connected by a line & teal accent dots -->
+                <div class="w-full pt-gutter-sm">
+                  <svg
+                    viewBox="0 0 260 140"
+                    class="w-full h-auto"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <!-- Subtle guide lines -->
+                    <line
+                      x1="8"
+                      y1="70"
+                      x2="252"
+                      y2="70"
+                      stroke="#D9E5E2"
+                      stroke-width="1"
+                    ></line>
+                    <line
+                      x1="130"
+                      y1="8"
+                      x2="130"
+                      y2="132"
+                      stroke="#D9E5E2"
+                      stroke-width="1"
+                    ></line>
+                    <line
+                      x1="8"
+                      y1="34"
+                      x2="252"
+                      y2="34"
+                      stroke="#E8F3F0"
+                      stroke-width="1"
+                    ></line>
+                    <line
+                      x1="8"
+                      y1="106"
+                      x2="252"
+                      y2="106"
+                      stroke="#E8F3F0"
+                      stroke-width="1"
+                    ></line>
+                    <!-- Left video tile -->
+                    <rect
+                      x="26"
+                      y="34"
+                      width="80"
+                      height="72"
+                      rx="8"
+                      fill="#F8FAF9"
+                      stroke="#889391"
+                      stroke-width="1"
+                    ></rect>
+                    <circle
+                      cx="66"
+                      cy="64"
+                      r="11"
+                      stroke="#BDC9C6"
+                      stroke-width="1"
+                    ></circle>
+                    <path
+                      d="M51 89C53.5 81.5 59.2 78 66 78C72.8 78 78.5 81.5 81 89"
+                      stroke="#BDC9C6"
+                      stroke-width="1"
+                      stroke-linecap="round"
+                    ></path>
+                    <!-- Connecting line -->
+                    <line
+                      x1="106"
+                      y1="70"
+                      x2="154"
+                      y2="70"
+                      stroke="#0F766E"
+                      stroke-width="1.2"
+                    ></line>
+                    <circle
+                      cx="130"
+                      cy="70"
+                      r="4"
+                      fill="#E8F3F0"
+                      stroke="#0F766E"
+                      stroke-width="1.2"
+                    ></circle>
+                    <!-- Right video tile -->
+                    <rect
+                      x="154"
+                      y="34"
+                      width="80"
+                      height="72"
+                      rx="8"
+                      fill="#F8FAF9"
+                      stroke="#889391"
+                      stroke-width="1"
+                    ></rect>
+                    <circle
+                      cx="194"
+                      cy="64"
+                      r="11"
+                      stroke="#0F766E"
+                      stroke-width="1"
+                    ></circle>
+                    <path
+                      d="M179 89C181.5 81.5 187.2 78 194 78C200.8 78 206.5 81.5 209 89"
+                      stroke="#0F766E"
+                      stroke-width="1"
+                      stroke-linecap="round"
+                    ></path>
+                    <!-- Teal & neutral accent micro-dots -->
+                    <circle cx="66" cy="24" r="1.6" fill="#0F766E"></circle>
+                    <circle cx="72" cy="24" r="1.3" fill="#889391"></circle>
+                    <circle cx="188" cy="116" r="1.3" fill="#889391"></circle>
+                    <circle cx="194" cy="116" r="1.6" fill="#0F766E"></circle>
+                    <circle cx="130" cy="48" r="1.4" fill="#889391"></circle>
+                    <circle cx="130" cy="92" r="1.8" fill="#0F766E"></circle>
+                  </svg>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Por dentro: 4 tiles (2x2 on mobile, 4-across on desktop) using tints of teal and slate -->
+        <section
+          id="tecnologia"
+          class="w-full bg-background border-t border-outline py-gutter-xl sm:py-section"
+        >
+          <div
+            class="max-w-5xl mx-auto px-gutter-md sm:px-gutter-lg flex flex-col gap-gutter-xl"
+          >
+            <h2
+              data-component-id="typography-headline"
+              data-component-type="typography"
+              data-component-variant="headline"
+              data-design-text-token="headline-lg"
+              class="font-headline text-headline-lg text-on-background"
+            >
+              Por dentro
+            </h2>
+
+            <div
+              class="grid grid-cols-2 lg:grid-cols-4 rounded-lg overflow-hidden border border-outline items-stretch"
+            >
+              <!-- Tile 1: Soft teal tint -->
+              <div
+                class="bg-surface-subtle text-on-surface-subtle p-gutter-md sm:p-gutter-lg flex flex-col justify-between gap-gutter-xl min-w-0"
+              >
+                <div class="flex flex-col items-start gap-gutter-xs">
+                  <span
+                    data-design-text-token="mono-sm"
+                    class="font-mono text-mono-sm text-on-surface-muted"
+                    >WEBRTC</span
+                  >
+                  <p
+                    data-design-text-token="display-lg"
+                    class="font-headline text-display-lg-mobile sm:text-display-lg text-on-surface-subtle tabular-nums"
+                  >
+                    0
+                  </p>
+                </div>
+                <p
+                  data-design-text-token="body-sm"
+                  class="font-body text-body-sm text-on-surface-subtle text-pretty"
+                >
+                  SDK de vídeo: WebRTC nativo
+                </p>
+              </div>
+
+              <!-- Tile 2: Muted slate-teal tint -->
+              <div
+                class="bg-surface-muted text-on-surface p-gutter-md sm:p-gutter-lg flex flex-col justify-between gap-gutter-xl min-w-0"
+              >
+                <div class="flex flex-col items-start gap-gutter-xs">
+                  <span
+                    data-design-text-token="mono-sm"
+                    class="font-mono text-mono-sm text-on-surface-muted"
+                    >PRIVACIDADE</span
+                  >
+                  <p
+                    data-design-text-token="display-lg"
+                    class="font-headline text-display-lg-mobile sm:text-display-lg text-on-surface"
+                  >
+                    P2P
+                  </p>
+                </div>
+                <p
+                  data-design-text-token="body-sm"
+                  class="font-body text-body-sm text-on-surface text-pretty"
+                >
+                  O servidor nunca recebe áudio nem vídeo
+                </p>
+              </div>
+
+              <!-- Tile 3: Deep teal -->
+              <div
+                class="bg-primary text-on-primary p-gutter-md sm:p-gutter-lg flex flex-col justify-between gap-gutter-xl min-w-0"
+              >
+                <div class="flex flex-col items-start gap-gutter-xs">
+                  <span
+                    data-design-text-token="mono-sm"
+                    class="font-mono text-mono-sm text-primary-container"
+                    >ACESSIBILIDADE</span
+                  >
+                  <p
+                    data-design-text-token="display-lg"
+                    class="font-headline text-display-lg-mobile sm:text-display-lg text-on-primary"
+                  >
+                    AA
+                  </p>
+                </div>
+                <p
+                  data-design-text-token="body-sm"
+                  class="font-body text-body-sm text-on-primary text-pretty"
+                >
+                  Contraste WCAG, teclado e leitor de tela
+                </p>
+              </div>
+
+              <!-- Tile 4: Deep slate -->
+              <div
+                class="bg-video-surface text-on-video-surface p-gutter-md sm:p-gutter-lg flex flex-col justify-between gap-gutter-xl min-w-0"
+              >
+                <div class="flex flex-col items-start gap-gutter-xs">
+                  <span
+                    data-design-text-token="mono-sm"
+                    class="font-mono text-mono-sm text-primary-container"
+                    >INFRAESTRUTURA</span
+                  >
+                  <p
+                    data-design-text-token="display-lg"
+                    class="font-headline text-display-lg-mobile sm:text-display-lg text-on-video-surface tabular-nums"
+                  >
+                    R$ 0
+                  </p>
+                </div>
+                <p
+                  data-design-text-token="body-sm"
+                  class="font-body text-body-sm text-on-video-surface text-pretty"
+                >
+                  Infraestrutura gratuita
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. One-line privacy note -->
+        <section class="w-full border-b border-outline py-gutter-lg">
+          <div class="max-w-5xl mx-auto px-gutter-md sm:px-gutter-lg">
+            <p
+              data-design-text-token="body-md"
+              class="font-body text-body-md text-on-surface-muted"
+            >
+              Use apenas dados fictícios. Nada é gravado.
+            </p>
+          </div>
+        </section>
+      </main>
+
+      <!-- 6. Footer -->
+      <footer class="w-full py-gutter-xl bg-background">
+        <div
+          class="max-w-5xl mx-auto px-gutter-md sm:px-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md"
+        >
+          <div class="flex flex-col gap-gutter-xs">
+            <p
+              data-design-text-token="body-sm"
+              class="font-body text-body-sm text-on-surface"
+            >
+              Projeto de portfólio de Natannael Icaro
+            </p>
+            <p
+              data-design-text-token="label-sm"
+              class="font-mono text-label-sm text-on-surface-muted"
+            >
+              React · TypeScript · Tailwind CSS · XState · WebRTC · Socket.IO ·
+              Fastify · Playwright
+            </p>
+          </div>
+
+          <a
+            href="https://github.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center font-body text-label-md text-primary underline underline-offset-4 hover:text-primary-hover rounded px-gutter-xs py-gutter-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2"
+          >
+            <span data-design-text-token="label-md">Código no GitHub</span>
+          </a>
+        </div>
+      </footer>
+    </div>
+  </body>
+</html>

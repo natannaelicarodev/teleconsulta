@@ -13,9 +13,10 @@ import {
 } from './allowed-origins';
 import { consultationRoutes } from './http/consultations';
 import { healthRoutes } from './http/health';
-import type { TurnProvider } from './ice/cloudflare-turn';
 import { CredentialLimits } from './ice/credential-limits';
 import { iceServersRoutes } from './ice/ice-servers-route';
+import type { MeteredClient } from './ice/metered-turn';
+import { TurnCredentialPool } from './ice/turn-credential-pool';
 import {
   ConsultationStore,
   systemClock,
@@ -34,8 +35,8 @@ export interface BuildAppOptions {
   /** Defaults to the local front ends (DEV_ALLOWED_ORIGINS). */
   isAllowedOrigin?: OriginMatcher;
   clock?: Clock;
-  /** TURN credentials provider; null or absent means no TURN (local, CI). */
-  turn?: TurnProvider | null;
+  /** Metered client; null or absent means no TURN (local, CI, E2E). */
+  turn?: MeteredClient | null;
   /** Tests pass a store to set up consultations directly. */
   store?: ConsultationStore;
   /** Tests pass smaller limits. */
@@ -62,11 +63,18 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     },
     methods: ['GET', 'POST'],
   });
+  const turnPool = options.turn
+    ? new TurnCredentialPool(options.turn, clock, app.log)
+    : null;
+
   app.register(healthRoutes);
-  app.register(consultationRoutes, { store });
+  app.register(consultationRoutes, {
+    store,
+    warmUpTurn: turnPool ? () => turnPool.warmUp() : null,
+  });
   app.register(iceServersRoutes, {
     store,
-    turn: options.turn ?? null,
+    turn: turnPool,
     limits: options.credentialLimits ?? new CredentialLimits(clock),
   });
 

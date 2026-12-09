@@ -3,7 +3,7 @@
 import { parseAllowedOrigins } from './allowed-origins';
 import { buildApp } from './app';
 import { isProductionEnvironment, parsePort, parseTurnConfig } from './config';
-import { createCloudflareTurn } from './ice/cloudflare-turn';
+import { createMeteredClient } from './ice/metered-turn';
 
 // 0.0.0.0 is required in containers (Railway): 'localhost' would only
 // accept connections from inside the container itself.
@@ -18,13 +18,14 @@ async function start(): Promise<void> {
   const isAllowedOrigin = parseAllowedOrigins(process.env['ALLOWED_ORIGINS'], {
     production,
   });
-  // Same rule for the TURN key (ADR 0011): required in production.
+  // Same rule for the Metered key (ADR 0011): required in production. No
+  // credential is created at startup: the first POST /consultations does it.
   const turnConfig = parseTurnConfig(process.env, { production });
   const app = buildApp({
     logger: true,
     isAllowedOrigin,
     turn:
-      turnConfig === null ? null : createCloudflareTurn({ config: turnConfig }),
+      turnConfig === null ? null : createMeteredClient({ config: turnConfig }),
   });
 
   // Graceful shutdown: Railway sends SIGTERM on redeploy; Ctrl+C sends

@@ -7,12 +7,13 @@ import type { FastifyInstance } from 'fastify';
 import { parseAllowedOrigins } from '../allowed-origins';
 import { buildApp } from '../app';
 import { ConsultationStore, type Clock } from '../rooms/consultation-store';
+import { CredentialLimits } from './credential-limits';
 import {
   PUBLIC_STUN_SERVERS,
   TurnCredentialsError,
-  type TurnProvider,
-} from './cloudflare-turn';
-import { CredentialLimits } from './credential-limits';
+  type MeteredClient,
+  type MeteredCredential,
+} from './metered-turn';
 
 const ORIGIN = 'https://teleconsulta-8cv.pages.dev';
 const OTHER_TOKEN = 'x'.repeat(43);
@@ -27,24 +28,41 @@ class FakeClock implements Clock {
   }
 }
 
-const TURN_SERVERS: IceServer[] = [
-  { urls: ['stun:stun.cloudflare.com:3478'] },
-  {
-    urls: ['turns:turn.cloudflare.com:443?transport=tcp'],
-    username: 'turn-username-value',
-    credential: 'turn-credential-value',
-  },
-];
+const TURN_ENTRY: IceServer = {
+  urls: ['turn:relay.metered.ca:80?transport=tcp'],
+  username: 'turn-username-value',
+  credential: 'turn-credential-value',
+};
 
-class FakeTurn implements TurnProvider {
-  calls = 0;
+/** What GET /ice-servers answers when TURN works: our STUN, then Metered. */
+const TURN_SERVERS: IceServer[] = [...PUBLIC_STUN_SERVERS, TURN_ENTRY];
+
+class FakeMetered implements MeteredClient {
+  /** Every request to Metered, of any kind. */
+  operations = 0;
   failWith: TurnCredentialsError | Error | null = null;
-  async generate(): Promise<IceServer[]> {
-    this.calls++;
+  async create(expiresAtMs: number): Promise<MeteredCredential> {
+    this.operations++;
     if (this.failWith) {
       throw this.failWith;
     }
-    return TURN_SERVERS;
+    return {
+      username: 'turn-username-value',
+      password: 'turn-credential-value',
+      apiKey: 'turn-api-key-value',
+      expiresAtMs,
+    };
+  }
+  async list(): Promise<MeteredCredential[]> {
+    this.operations++;
+    return [];
+  }
+  async iceServers(): Promise<IceServer[]> {
+    this.operations++;
+    return [TURN_ENTRY];
+  }
+  async remove(): Promise<void> {
+    this.operations++;
   }
 }
 
@@ -52,14 +70,14 @@ interface Setup {
   app: FastifyInstance;
   store: ConsultationStore;
   clock: FakeClock;
-  turn: FakeTurn;
+  turn: FakeMetered;
   logLines: string[];
 }
 
 function setup({ withTurn = true } = {}): Setup {
   const clock = new FakeClock();
   const store = new ConsultationStore(clock);
-  const turn = new FakeTurn();
+  const turn = new FakeMetered();
   const logLines: string[] = [];
   const stream = new Writable({
     write(chunk: Buffer, _encoding, callback) {
@@ -122,7 +140,7 @@ describe('GET /ice-servers', () => {
     await current.app.close();
   });
 
-  it('gives TURN credentials to the doctor and to the admitted patient', async () => {
+  it('gives the shared TURN credential to the doctor and to the admitted patient', async () => {
     current = setup();
     const { app, store, turn } = current;
     const room = consultation(store);
@@ -135,7 +153,24 @@ describe('GET /ice-servers', () => {
         iceServers: TURN_SERVERS,
       });
     }
-    expect(turn.calls).toBe(2);
+    // One list, one creation, one read of its ICE servers: shared.
+    expect(turn.operations).toBe(3);
+  });
+
+  it('logs turn-credential-warming while the credential is under 2 min old', async () => {
+    current = setup();
+    const { app, store, clock, logLines } = current;
+    const room = consultation(store);
+    await ask(app, room.consultationId, room.doctorKey);
+    expect(
+      logLines.filter((line) => line.includes('turn-credential-warming')),
+    ).toHaveLength(1);
+
+    clock.advance(2 * 60_000);
+    await ask(app, room.consultationId, room.doctorKey);
+    expect(
+      logLines.filter((line) => line.includes('turn-credential-warming')),
+    ).toHaveLength(1);
   });
 
   it('401 without a credential, or with one that is not a bearer token', async () => {
@@ -150,7 +185,7 @@ describe('GET /ice-servers', () => {
     });
     expect(basic.statusCode).toBe(401);
     expect((await ask(app, room.consultationId, 'short')).statusCode).toBe(401);
-    expect(turn.calls).toBe(0);
+    expect(turn.operations).toBe(0);
   });
 
   it('403 with a wrong credential or the credential of another consultation', async () => {
@@ -167,7 +202,7 @@ describe('GET /ice-servers', () => {
     expect(
       (await ask(app, room.consultationId, other.patientToken)).statusCode,
     ).toBe(403);
-    expect(turn.calls).toBe(0);
+    expect(turn.operations).toBe(0);
   });
 
   it('403 for the doctor and the patient until the patient is admitted', async () => {
@@ -188,7 +223,7 @@ describe('GET /ice-servers', () => {
     expect(
       (await ask(app, created.consultationId, created.doctorKey)).statusCode,
     ).toBe(403);
-    expect(turn.calls).toBe(0);
+    expect(turn.operations).toBe(0);
   });
 
   it('404 for an unknown or malformed consultation id', async () => {
@@ -199,7 +234,7 @@ describe('GET /ice-servers', () => {
         .statusCode,
     ).toBe(404);
     expect((await ask(app, 'not-an-id', OTHER_TOKEN)).statusCode).toBe(404);
-    expect(turn.calls).toBe(0);
+    expect(turn.operations).toBe(0);
   });
 
   it('429 on the 11th credential in a minute for one consultation, then allowed again', async () => {
@@ -214,7 +249,7 @@ describe('GET /ice-servers', () => {
     const refused = await ask(app, room.consultationId, room.doctorKey);
     expect(refused.statusCode).toBe(429);
     expect(refused.headers['retry-after']).toBe('60');
-    expect(turn.calls).toBe(10);
+    expect(turn.operations).toBe(3);
 
     clock.advance(60_000);
     expect(
@@ -224,7 +259,7 @@ describe('GET /ice-servers', () => {
 
   it('429 on the 31st credential in an hour across consultations', async () => {
     current = setup();
-    const { app, store, clock, turn } = current;
+    const { app, store, clock } = current;
     const rooms = Array.from({ length: 4 }, () => consultation(store));
     let issued = 0;
     for (const room of rooms) {
@@ -238,7 +273,6 @@ describe('GET /ice-servers', () => {
     if (!last) throw new Error('missing room');
     const refused = await ask(app, last.consultationId, last.doctorKey);
     expect(refused.statusCode).toBe(429);
-    expect(turn.calls).toBe(30);
 
     clock.advance(60 * 60_000);
     expect(
@@ -260,7 +294,7 @@ describe('GET /ice-servers', () => {
     ).toBe(403);
   });
 
-  it('when Cloudflare fails: public STUN only, and the reason is logged', async () => {
+  it('when Metered fails: public STUN only, and the reason is logged', async () => {
     current = setup();
     const { app, store, turn, logLines } = current;
     const room = consultation(store);
@@ -276,13 +310,17 @@ describe('GET /ice-servers', () => {
     expect(failure).toContain(room.consultationId);
   });
 
-  it('never logs the credential, the TURN username or the TURN password', async () => {
+  it('never logs the credential, the TURN username, password or apiKey', async () => {
     current = setup();
-    const { app, store, turn, logLines } = current;
+    const { app, store, clock, turn, logLines } = current;
     const room = consultation(store);
     await ask(app, room.consultationId, room.doctorKey);
     await ask(app, room.consultationId, room.patientToken);
-    turn.failWith = new Error('unexpected failure turn-credential-value');
+    // A failing rotation whose error quotes secrets.
+    turn.failWith = new Error(
+      'failed ?secretKey=metered-secret turn-credential-value turn-api-key-value',
+    );
+    clock.advance(2 * 60 * 60_000 + 60_000);
     await ask(app, room.consultationId, room.doctorKey);
 
     const log = logLines.join('\n');
@@ -292,6 +330,8 @@ describe('GET /ice-servers', () => {
       room.patientToken,
       'turn-username-value',
       'turn-credential-value',
+      'turn-api-key-value',
+      'metered-secret',
     ]) {
       expect(log).not.toContain(secret);
     }

@@ -50,12 +50,12 @@ export default defineRailway(() => {
       // production and the Pages previews (one label, e.g. the branch name).
       ALLOWED_ORIGINS:
         'https://teleconsulta-8cv.pages.dev,https://*.teleconsulta-8cv.pages.dev',
-      // Cloudflare Realtime TURN key (ADR 0011). Secrets: the values are set
-      // by hand in the Railway dashboard and never live in this repository;
+      // Metered TURN app (ADR 0011): the app name and its secret key. Set by
+      // hand in the Railway dashboard and never in this repository;
       // preserve() keeps whatever Railway holds (the plan shows no value).
       // Without them the server refuses to start in production.
-      CLOUDFLARE_TURN_KEY_ID: preserve(),
-      CLOUDFLARE_TURN_API_TOKEN: preserve(),
+      METERED_APP_NAME: preserve(),
+      METERED_SECRET_KEY: preserve(),
     },
   });
 

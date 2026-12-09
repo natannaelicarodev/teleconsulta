@@ -5,17 +5,19 @@ import {
 } from '@teleconsulta/contracts';
 import type { FastifyInstance } from 'fastify';
 import type { ConsultationStore } from '../rooms/consultation-store';
-import {
-  PUBLIC_STUN_SERVERS,
-  TurnCredentialsError,
-  type TurnProvider,
-} from './cloudflare-turn';
 import type { CredentialLimits } from './credential-limits';
+import { PUBLIC_STUN_SERVERS, TurnCredentialsError } from './metered-turn';
+import type { Delivery } from './turn-credential-pool';
+
+/** What the route needs from the pool (TurnCredentialPool). */
+export interface TurnSource {
+  get(): Promise<Delivery>;
+}
 
 export interface IceServersRouteOptions {
   store: ConsultationStore;
   /** null without TURN configured (local, CI, E2E). */
-  turn: TurnProvider | null;
+  turn: TurnSource | null;
   limits: CredentialLimits;
 }
 
@@ -31,8 +33,9 @@ function bearerToken(header: string | undefined): string | null {
 
 /**
  * GET /ice-servers?consultationId=… with `Authorization: Bearer <doctorKey
- * or participantToken>` (ADR 0011). Short-lived TURN credentials, only for
- * the doctor or the patient of a consultation whose patient is admitted.
+ * or participantToken>` (ADR 0011). The shared, rotated TURN credential,
+ * only for the doctor or the patient of a consultation whose patient is
+ * admitted.
  */
 export async function iceServersRoutes(
   app: FastifyInstance,
@@ -75,12 +78,18 @@ export async function iceServersRoutes(
     }
 
     try {
-      const iceServers = await turn.generate();
+      const delivery = await turn.get();
+      if (delivery.warming) {
+        // Less than 2 min old: Metered may not accept it yet (ADR 0011).
+        app.log.warn({ consultationId, role }, 'turn-credential-warming');
+      }
       app.log.info({ consultationId, role }, 'turn credentials issued');
-      const body: IceServersResponse = { iceServers };
+      const body: IceServersResponse = {
+        iceServers: [...PUBLIC_STUN_SERVERS, ...delivery.iceServers],
+      };
       return body;
     } catch (error) {
-      // Only the reason is logged: never the token or Cloudflare's body.
+      // Only the reason is logged: never the key, the credential or a body.
       const reason =
         error instanceof TurnCredentialsError ? error.reason : 'unexpected';
       app.log.warn({ consultationId, role, reason }, 'turn-credentials-failed');

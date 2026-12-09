@@ -1,9 +1,9 @@
 import type { Clock } from '../rooms/consultation-store';
 
-/** TURN credentials per consultation per minute (decision D1). */
+/** TURN deliveries per consultation per minute (decision D1). */
 export const PER_CONSULTATION_LIMIT = 10;
 export const PER_CONSULTATION_WINDOW_MS = 60_000;
-/** TURN credentials per hour for the whole server (decision D1). */
+/** TURN deliveries per hour for the whole server (decision D1). */
 export const GLOBAL_LIMIT = 30;
 export const GLOBAL_WINDOW_MS = 60 * 60_000;
 
@@ -11,9 +11,10 @@ export type LimitResult =
   { ok: true } | { ok: false; retryAfterSeconds: number };
 
 /**
- * Sliding-window limits on how many TURN credentials are generated: 10 per
- * minute per consultation and 30 per hour in total. Keeps a script with a
- * valid admitted consultation from burning the 1,000 GB TURN allowance.
+ * Sliding-window limits on how many times the TURN credential is handed
+ * out: 10 per minute per consultation and 30 per hour in total. Keeps a
+ * script with a valid admitted consultation from spreading the shared
+ * credential and burning the 500 MB monthly TURN allowance (ADR 0011).
  * In memory, like the consultations (ADR 0009): a restart resets it.
  */
 export class CredentialLimits {

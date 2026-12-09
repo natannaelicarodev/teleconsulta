@@ -48,14 +48,14 @@ describe('isProductionEnvironment', () => {
 
 describe('parseTurnConfig', () => {
   const both = {
-    CLOUDFLARE_TURN_KEY_ID: 'abc123_-',
-    CLOUDFLARE_TURN_API_TOKEN: 'secret-token',
+    METERED_APP_NAME: 'teleconsulta-app',
+    METERED_SECRET_KEY: 'metered-secret-key-value',
   };
 
   it('reads both variables', () => {
     expect(parseTurnConfig(both, { production: true })).toEqual({
-      keyId: 'abc123_-',
-      apiToken: 'secret-token',
+      appName: 'teleconsulta-app',
+      secretKey: 'metered-secret-key-value',
     });
   });
 
@@ -66,7 +66,7 @@ describe('parseTurnConfig', () => {
     );
     expect(() =>
       parseTurnConfig(
-        { CLOUDFLARE_TURN_KEY_ID: ' ', CLOUDFLARE_TURN_API_TOKEN: '' },
+        { METERED_APP_NAME: ' ', METERED_SECRET_KEY: '' },
         { production: true },
       ),
     ).toThrow(/required in production/);
@@ -75,28 +75,42 @@ describe('parseTurnConfig', () => {
   it('one variable without the other is always an error', () => {
     for (const production of [true, false]) {
       expect(() =>
-        parseTurnConfig({ CLOUDFLARE_TURN_KEY_ID: 'abc' }, { production }),
-      ).toThrow(/both/);
+        parseTurnConfig({ METERED_APP_NAME: 'app' }, { production }),
+      ).toThrow(/Set both/);
       expect(() =>
         parseTurnConfig(
-          { CLOUDFLARE_TURN_API_TOKEN: 'secret-token' },
+          { METERED_SECRET_KEY: 'metered-secret-key-value' },
           { production },
         ),
-      ).toThrow(/both/);
+      ).toThrow(/Set both/);
     }
   });
 
-  it('refuses a key id that would change the URL path, without echoing the token', () => {
-    let message = '';
+  function messageOf(env: Record<string, string>): string {
     try {
-      parseTurnConfig(
-        { ...both, CLOUDFLARE_TURN_KEY_ID: '../other' },
-        { production: true },
-      );
+      parseTurnConfig(env, { production: true });
     } catch (error) {
-      message = error instanceof Error ? error.message : String(error);
+      return error instanceof Error ? error.message : String(error);
     }
-    expect(message).toMatch(/unexpected characters/);
-    expect(message).not.toContain('secret-token');
-  });
+    return '';
+  }
+
+  it.each(['evil.com/x', 'App', 'a.b', 'x'.repeat(64)])(
+    'refuses the app name %s, which would change the URL host',
+    (appName) => {
+      const message = messageOf({ ...both, METERED_APP_NAME: appName });
+      expect(message).toMatch(/METERED_APP_NAME has unexpected characters/);
+      expect(message).not.toContain(appName);
+      expect(message).not.toContain(both.METERED_SECRET_KEY);
+    },
+  );
+
+  it.each(['short', 'with space inside-key', 'acentuação-na-chave'])(
+    'refuses the key %s without echoing it',
+    (secretKey) => {
+      const message = messageOf({ ...both, METERED_SECRET_KEY: secretKey });
+      expect(message).toMatch(/METERED_SECRET_KEY has an unexpected format/);
+      expect(message).not.toContain(secretKey);
+    },
+  );
 });

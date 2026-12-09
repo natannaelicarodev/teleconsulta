@@ -2,7 +2,8 @@
 // @nx-target-name: serve
 import { parseAllowedOrigins } from './allowed-origins';
 import { buildApp } from './app';
-import { isProductionEnvironment, parsePort } from './config';
+import { isProductionEnvironment, parsePort, parseTurnConfig } from './config';
+import { createMeteredClient } from './ice/metered-turn';
 
 // 0.0.0.0 is required in containers (Railway): 'localhost' would only
 // accept connections from inside the container itself.
@@ -13,10 +14,19 @@ async function start(): Promise<void> {
   // Fails fast: in production (NODE_ENV=production or on Railway) a missing
   // ALLOWED_ORIGINS stops the server instead of silently allowing only
   // localhost.
+  const production = isProductionEnvironment(process.env);
   const isAllowedOrigin = parseAllowedOrigins(process.env['ALLOWED_ORIGINS'], {
-    production: isProductionEnvironment(process.env),
+    production,
   });
-  const app = buildApp({ logger: true, isAllowedOrigin });
+  // Same rule for the Metered key (ADR 0011): required in production. No
+  // credential is created at startup: the first POST /consultations does it.
+  const turnConfig = parseTurnConfig(process.env, { production });
+  const app = buildApp({
+    logger: true,
+    isAllowedOrigin,
+    turn:
+      turnConfig === null ? null : createMeteredClient({ config: turnConfig }),
+  });
 
   // Graceful shutdown: Railway sends SIGTERM on redeploy; Ctrl+C sends
   // SIGINT. close() stops accepting connections and runs onClose hooks.

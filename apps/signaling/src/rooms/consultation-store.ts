@@ -300,6 +300,35 @@ export class ConsultationStore {
   }
 
   /**
+   * Who may receive TURN credentials (GET /ice-servers, ADR 0011): the
+   * doctor (doctorKey) or the patient (participantToken) of a consultation
+   * whose patient is already admitted. Before the admission nobody gets
+   * them: otherwise anyone could create a consultation, take its doctorKey
+   * and generate TURN credentials.
+   */
+  authorizeIceServers(
+    consultationId: string,
+    credential: string,
+  ):
+    | { ok: true; role: ParticipantRole }
+    | { ok: false; error: 'not-found' | 'forbidden' } {
+    this.purge();
+    const consultation = this.consultations.get(consultationId);
+    if (!consultation) {
+      return { ok: false, error: 'not-found' };
+    }
+    const seat = consultation.patient;
+    // Both comparisons always run, so the time taken does not say which
+    // credential was close.
+    const isDoctor = secretsMatch(consultation.doctorKey, credential);
+    const isPatient = seat !== null && secretsMatch(seat.token, credential);
+    if ((!isDoctor && !isPatient) || seat?.status !== 'admitted') {
+      return { ok: false, error: 'forbidden' };
+    }
+    return { ok: true, role: isDoctor ? 'doctor' : 'patient' };
+  }
+
+  /**
    * A connection closed. Returns null when it was not bound (never joined,
    * replaced or refused): those closes produce no peer:left.
    */

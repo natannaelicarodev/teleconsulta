@@ -13,6 +13,10 @@ import {
 } from './allowed-origins';
 import { consultationRoutes } from './http/consultations';
 import { healthRoutes } from './http/health';
+import { CredentialLimits } from './ice/credential-limits';
+import { iceServersRoutes } from './ice/ice-servers-route';
+import type { MeteredClient } from './ice/metered-turn';
+import { TurnCredentialPool } from './ice/turn-credential-pool';
 import {
   ConsultationStore,
   systemClock,
@@ -31,6 +35,12 @@ export interface BuildAppOptions {
   /** Defaults to the local front ends (DEV_ALLOWED_ORIGINS). */
   isAllowedOrigin?: OriginMatcher;
   clock?: Clock;
+  /** Metered client; null or absent means no TURN (local, CI, E2E). */
+  turn?: MeteredClient | null;
+  /** Tests pass a store to set up consultations directly. */
+  store?: ConsultationStore;
+  /** Tests pass smaller limits. */
+  credentialLimits?: CredentialLimits;
 }
 
 /**
@@ -42,7 +52,8 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
   const isAllowedOrigin =
     options.isAllowedOrigin ??
     parseAllowedOrigins(DEV_ALLOWED_ORIGINS, { production: false });
-  const store = new ConsultationStore(options.clock ?? systemClock);
+  const clock = options.clock ?? systemClock;
+  const store = options.store ?? new ConsultationStore(clock);
 
   // Requests without an Origin header (curl, Railway's healthcheck) are not
   // browser cross-origin requests: CORS does not apply to them.
@@ -52,8 +63,20 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
     },
     methods: ['GET', 'POST'],
   });
+  const turnPool = options.turn
+    ? new TurnCredentialPool(options.turn, clock, app.log)
+    : null;
+
   app.register(healthRoutes);
-  app.register(consultationRoutes, { store });
+  app.register(consultationRoutes, {
+    store,
+    warmUpTurn: turnPool ? () => turnPool.warmUp() : null,
+  });
+  app.register(iceServersRoutes, {
+    store,
+    turn: turnPool,
+    limits: options.credentialLimits ?? new CredentialLimits(clock),
+  });
 
   const io = new Server<ClientToServerEvents, ServerToClientEvents>(
     app.server,

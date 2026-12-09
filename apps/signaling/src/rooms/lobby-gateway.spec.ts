@@ -12,7 +12,11 @@ import type { FastifyInstance } from 'fastify';
 import { io as connect, type Socket } from 'socket.io-client';
 import { parseAllowedOrigins } from '../allowed-origins';
 import { buildApp } from '../app';
-import { PATIENT_SEAT_RESERVATION_MS, type Clock } from './consultation-store';
+import {
+  ConsultationStore,
+  PATIENT_SEAT_RESERVATION_MS,
+  type Clock,
+} from './consultation-store';
 
 /**
  * Integration tests: a real server on a random port and real Socket.IO
@@ -37,11 +41,13 @@ class FakeClock implements Clock {
 let app: FastifyInstance;
 let url: string;
 let clock: FakeClock;
+let store: ConsultationStore;
 let logLines: string[];
 const clients: Client[] = [];
 
 beforeEach(async () => {
   clock = new FakeClock();
+  store = new ConsultationStore(clock);
   logLines = [];
   const stream = new Writable({
     write(chunk: Buffer, _encoding, callback) {
@@ -52,6 +58,7 @@ beforeEach(async () => {
   app = buildApp({
     logger: { level: 'trace', stream },
     clock,
+    store,
     isAllowedOrigin: parseAllowedOrigins(ORIGIN, { production: true }),
   });
   await app.listen({ port: 0, host: '127.0.0.1' });
@@ -531,6 +538,169 @@ describe('signal relay', () => {
 
     await flush(doctor);
     expect(doctorEcho).toEqual([]);
+  });
+});
+
+describe('call:end', () => {
+  const getConsultation = (id: string) =>
+    app.inject({ method: 'GET', url: `/consultations/${id}` });
+  const getIceServers = (id: string, credential: string) =>
+    app.inject({
+      method: 'GET',
+      url: `/ice-servers?consultationId=${id}`,
+      headers: { authorization: `Bearer ${credential}` },
+    });
+
+  it('ends the consultation and relays the reason to the other side', async () => {
+    const { consultation, doctor, patient, token } = await admitted();
+    const id = consultation.consultationId;
+    expect((await getConsultation(id)).statusCode).toBe(200);
+    const doctorLeft = record(doctor, 'peer:left');
+    const patientLeft = record(patient, 'peer:left');
+
+    const ended = next(doctor, 'call:ended');
+    expect(
+      await patient.emitWithAck('call:end', {
+        duration: 30,
+        reason: 'connection-lost',
+      }),
+    ).toEqual<Ack>({ ok: true });
+    expect(await ended).toEqual({ duration: 30, reason: 'connection-lost' });
+
+    // F5 on "Chamada encerrada": the page asks first, then joins.
+    expect((await getConsultation(id)).statusCode).toBe(404);
+    expect((await getIceServers(id, consultation.doctorKey)).statusCode).toBe(
+      404,
+    );
+    expect((await getIceServers(id, token)).statusCode).toBe(404);
+    expect(
+      await doctor.emitWithAck('signal:description', {
+        type: 'offer',
+        sdp: SDP,
+      }),
+    ).toEqual({ ok: false, error: 'not-admitted' });
+    const again = await connectClient();
+    expect(
+      await join(again, {
+        consultationId: id,
+        role: 'doctor',
+        displayName: 'Dra. Ana',
+        doctorKey: consultation.doctorKey,
+      }),
+    ).toEqual({ ok: false, error: 'not-found' });
+
+    // Unbound sockets: closing them tells nobody and leaves nothing behind.
+    patient.disconnect();
+    await flush(doctor);
+    doctor.disconnect();
+    await flush(again);
+    expect(doctorLeft).toEqual([]);
+    expect(patientLeft).toEqual([]);
+    expect(store.size).toBe(0);
+
+    const log = logLines.join('\n');
+    expect(log).toContain('consultation ended');
+    expect(log).toContain('connection-lost');
+  });
+
+  it('relays a call:end without reason as it came', async () => {
+    const { doctor, patient } = await admitted();
+    const ended = next(patient, 'call:ended');
+
+    await doctor.emitWithAck('call:end', { duration: 5 });
+
+    expect(await ended).toEqual({ duration: 5 });
+    expect(logLines.join('\n')).toContain('hang-up');
+  });
+
+  it('refuses an unknown reason and keeps the consultation', async () => {
+    const { consultation, doctor, patient } = await admitted();
+    const ended = record(patient, 'call:ended');
+
+    expect(
+      await doctor.emitWithAck('call:end', {
+        duration: 5,
+        reason: 'timeout',
+      } as never),
+    ).toEqual({ ok: false, error: 'invalid-payload' });
+
+    await flush(doctor);
+    expect(ended).toEqual([]);
+    expect(
+      (await getConsultation(consultation.consultationId)).statusCode,
+    ).toBe(200);
+    expect(
+      await doctor.emitWithAck('signal:description', {
+        type: 'offer',
+        sdp: SDP,
+      }),
+    ).toEqual({ ok: true });
+  });
+
+  it('ends without the other side, and the reserved seat cannot bring it back', async () => {
+    const { consultation, doctor, patient, token } = await admitted();
+    const left = next(doctor, 'peer:left');
+    patient.disconnect();
+    await left;
+    const ended = record(doctor, 'call:ended');
+
+    expect(await doctor.emitWithAck('call:end', { duration: 12 })).toEqual<Ack>(
+      { ok: true },
+    );
+
+    clock.time += PATIENT_SEAT_RESERVATION_MS / 2;
+    const back = await connectClient();
+    expect(
+      await join(back, {
+        consultationId: consultation.consultationId,
+        role: 'patient',
+        displayName: 'Maria Souza',
+        participantToken: token,
+      }),
+    ).toEqual({ ok: false, error: 'not-found' });
+    expect(ended).toEqual([]);
+    expect(store.size).toBe(0);
+  });
+
+  it('ends once when both sides end at the same time', async () => {
+    const { doctor, patient } = await admitted();
+    const doctorEnded = record(doctor, 'call:ended');
+    const patientEnded = record(patient, 'call:ended');
+
+    const acks = await Promise.all([
+      doctor.emitWithAck('call:end', { duration: 8 }),
+      patient.emitWithAck('call:end', { duration: 8 }),
+    ]);
+    await flush(doctor);
+    await flush(patient);
+
+    // Either may reach the server first: one wins, the other is refused.
+    expect(acks).toHaveLength(2);
+    expect(acks).toContainEqual({ ok: true });
+    expect(acks).toContainEqual({ ok: false, error: 'not-admitted' });
+    expect(doctorEnded.length + patientEnded.length).toBe(1);
+    expect(store.size).toBe(0);
+  });
+
+  it('ends nothing before the admission', async () => {
+    const { consultation, doctor, patient } = await doctorAndPatient();
+
+    expect(await doctor.emitWithAck('call:end', { duration: 0 })).toEqual({
+      ok: false,
+      error: 'not-admitted',
+    });
+    expect(await patient.emitWithAck('call:end', { duration: 0 })).toEqual({
+      ok: false,
+      error: 'not-admitted',
+    });
+
+    const admittedEvent = next(patient, 'lobby:admitted');
+    expect(
+      await doctor.emitWithAck('lobby:admit', {
+        consultationId: consultation.consultationId,
+      }),
+    ).toEqual({ ok: true });
+    await admittedEvent;
   });
 });
 

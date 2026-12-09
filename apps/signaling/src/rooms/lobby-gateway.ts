@@ -188,7 +188,23 @@ export function registerLobbyGateway(
       if (!respond || !end) {
         return;
       }
-      relay(respond, (peer) => io.to(peer).emit('call:ended', end));
+      const result = store.end(socket.id);
+      if (!result.ok) {
+        respond({ ok: false, error: result.error });
+        return;
+      }
+      if (result.peerConnectionId !== null) {
+        io.to(result.peerConnectionId).emit('call:ended', end);
+      }
+      log.info(
+        {
+          consultationId: result.consultationId,
+          role: result.role,
+          reason: end.reason ?? 'hang-up',
+        },
+        'consultation ended',
+      );
+      respond({ ok: true });
     });
 
     socket.on('disconnect', () => {

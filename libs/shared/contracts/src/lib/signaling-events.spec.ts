@@ -209,6 +209,24 @@ describe('end of call payloads', () => {
     expect(CallEndSchema.safeParse({ duration: -1 }).success).toBe(false);
     expect(CallEndSchema.safeParse({ duration: 1.5 }).success).toBe(false);
   });
+
+  it('accepts an optional reason from the closed list', () => {
+    for (const reason of ['hang-up', 'connection-lost', 'connect-failed']) {
+      expect(CallEndSchema.safeParse({ duration: 3, reason }).success).toBe(
+        true,
+      );
+    }
+    expect(CallEndSchema.safeParse({ duration: 3 }).data).toEqual({
+      duration: 3,
+    });
+    expect(
+      CallEndSchema.safeParse({ duration: 3, reason: 'timeout' }).success,
+    ).toBe(false);
+    expect(
+      CallEndSchema.safeParse({ duration: 3, reason: 'hang-up', extra: 1 })
+        .success,
+    ).toBe(false);
+  });
 });
 
 describe('event maps', () => {

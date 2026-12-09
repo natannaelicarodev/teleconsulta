@@ -6,6 +6,7 @@ import type {
 import Fastify from 'fastify';
 import type { FastifyInstance, FastifyServerOptions } from 'fastify';
 import { Server } from 'socket.io';
+import { withSafeRequestLog } from './logging';
 import {
   DEV_ALLOWED_ORIGINS,
   parseAllowedOrigins,
@@ -48,7 +49,7 @@ export interface BuildAppOptions {
  * listen on port 0.
  */
 export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
-  const app = Fastify({ logger: options.logger ?? false });
+  const app = Fastify({ logger: withSafeRequestLog(options.logger) });
   const isAllowedOrigin =
     options.isAllowedOrigin ??
     parseAllowedOrigins(DEV_ALLOWED_ORIGINS, { production: false });

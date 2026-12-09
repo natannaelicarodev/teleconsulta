@@ -12,6 +12,7 @@ O plano da fase 1 escolheu o Cloudflare Realtime TURN, mas a Cloudflare pede car
 
 - franquia de **500 MB por mês**, renovada todo mês;
 - acima da franquia, segundo o painel, "the TURN Server will stop working", com "Overage amount $0". Sem cartão, não há como cobrar: o TURN só para até o mês seguinte.
+- franquia e comportamento conferidos no painel da Metered pelo Natannael em 2026-12-09.
 
 O STUN continua `stun:stun.cloudflare.com:3478`, público e sem conta.
 

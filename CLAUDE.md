@@ -89,7 +89,7 @@ Regras:
 - Front: Cloudflare Pages, deploy por GitHub Actions (Direct Upload com wrangler, job `deploy-web`) só depois do CI passar: preview no PR, produção na `main`. Sem integração Git do Pages. Guia: `docs/deploy/cloudflare-pages.md`.
 - Sinalização: Railway (plano Free), definido em `.railway/railway.ts` (IaC, ADR 0004). Mudou o arquivo: `railway config plan` e `railway config apply` (manual). Sem `railway.json` (descontinuado). Build: `apps/signaling/dist/main.js` (esbuild empacota as libs). Guia: `docs/deploy/railway.md`.
 - O servidor dorme quando fica ocioso: o front precisa mostrar "acordando o servidor" e tentar de novo sozinho.
-- STUN: `stun.cloudflare.com` (público, sem conta). TURN: Metered (plano gratuito, sem cartão, 500 MB por mês; ADR 0011)
+- STUN: `stun.cloudflare.com` (público, sem conta). TURN: Metered (plano gratuito, sem cartão, 500 MB por mês, acima disso o TURN para até o mês seguinte; ADR 0011)
 - CI/CD: GitHub Actions em repositório público
 - Não sugira serviços pagos nem que peçam cartão de crédito.
 

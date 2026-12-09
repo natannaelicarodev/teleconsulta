@@ -1,25 +1,34 @@
 import { IceServersResponseSchema } from './ice-servers.js';
 
 describe('IceServersResponseSchema', () => {
-  it("accepts Cloudflare's response shape", () => {
+  it('accepts what GET /ice-servers sends: our STUN and Metered TURN', () => {
     const result = IceServersResponseSchema.safeParse({
       iceServers: [
+        { urls: 'stun:stun.cloudflare.com:3478' },
         {
           urls: [
-            'stun:stun.cloudflare.com:3478',
-            'stun:stun.cloudflare.com:443',
-          ],
-        },
-        {
-          urls: [
-            'turn:turn.cloudflare.com:3478?transport=udp',
-            'turns:turn.cloudflare.com:443?transport=tcp',
+            'turn:relay.metered.ca:80',
+            'turn:relay.metered.ca:80?transport=tcp',
+            'turn:relay.metered.ca:443?transport=tcp',
           ],
           username: 'user',
           credential: 'secret',
         },
       ],
     });
+    expect(result.success).toBe(true);
+  });
+
+  it("accepts Metered's list (a bare array) through the shape", () => {
+    const result = IceServersResponseSchema.shape.iceServers.safeParse([
+      { urls: 'stun:relay.metered.ca:80' },
+      { urls: 'turn:relay.metered.ca:80', username: 'u', credential: 'c' },
+      {
+        urls: 'turn:relay.metered.ca:443?transport=tcp',
+        username: 'u',
+        credential: 'c',
+      },
+    ]);
     expect(result.success).toBe(true);
   });
 

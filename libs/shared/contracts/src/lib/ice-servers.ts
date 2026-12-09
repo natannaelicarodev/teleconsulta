@@ -18,8 +18,8 @@ export const IceServerSchema = z.object({
 export type IceServer = z.infer<typeof IceServerSchema>;
 
 /**
- * Response of the signaling server's GET /ice-servers, and of Cloudflare's
- * generate-ice-servers endpoint, which uses the same shape. An empty list
+ * Response of the signaling server's GET /ice-servers. Its `iceServers`
+ * shape also validates Metered's list, which is a bare array. An empty list
  * is valid: without TURN configured (local, CI), two tabs on the same
  * machine still connect through their local candidates.
  */

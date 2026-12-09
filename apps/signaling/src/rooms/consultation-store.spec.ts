@@ -376,4 +376,95 @@ describe('ConsultationStore', () => {
       expect(store.create()).toEqual({ ok: false, error: 'capacity' });
     });
   });
+
+  describe('end', () => {
+    function admittedSetup() {
+      const context = setup();
+      const { store, consultationId, doctorKey } = context;
+      store.joinDoctor(consultationId, doctorKey, 'd1');
+      const token = patientToken(
+        store.joinPatient(consultationId, 'Maria', undefined, 'p1'),
+      );
+      store.admit(consultationId, 'd1');
+      return { ...context, token };
+    }
+
+    it('deletes the consultation and every binding to it', () => {
+      const { store, consultationId, doctorKey } = admittedSetup();
+
+      expect(store.end('d1')).toEqual({
+        ok: true,
+        consultationId,
+        role: 'doctor',
+        peerConnectionId: 'p1',
+      });
+
+      expect(store.exists(consultationId)).toBe(false);
+      expect(store.size).toBe(0);
+      expect(store.peerOf('p1')).toEqual({ ok: false, error: 'not-admitted' });
+      expect(store.disconnect('d1')).toBeNull();
+      expect(store.disconnect('p1')).toBeNull();
+      expect(store.joinDoctor(consultationId, doctorKey, 'd2')).toEqual({
+        ok: false,
+        error: 'not-found',
+      });
+      expect(store.authorizeIceServers(consultationId, doctorKey)).toEqual({
+        ok: false,
+        error: 'not-found',
+      });
+    });
+
+    it('is open to the admitted patient too', () => {
+      const { store, consultationId } = admittedSetup();
+      expect(store.end('p1')).toEqual({
+        ok: true,
+        consultationId,
+        role: 'patient',
+        peerConnectionId: 'd1',
+      });
+      expect(store.size).toBe(0);
+    });
+
+    it('ends without the other side, and the reserved seat cannot bring it back', () => {
+      const { clock, store, consultationId, token } = admittedSetup();
+      store.disconnect('p1');
+
+      expect(store.end('d1')).toEqual({
+        ok: true,
+        consultationId,
+        role: 'doctor',
+        peerConnectionId: null,
+      });
+
+      clock.advance(PATIENT_SEAT_RESERVATION_MS / 2);
+      expect(store.joinPatient(consultationId, 'Maria', token, 'p2')).toEqual({
+        ok: false,
+        error: 'not-found',
+      });
+    });
+
+    it('ends nothing before the admission', () => {
+      const { store, consultationId, doctorKey } = setup();
+      store.joinDoctor(consultationId, doctorKey, 'd1');
+      store.joinPatient(consultationId, 'Maria', undefined, 'p1');
+
+      expect(store.end('d1')).toEqual({ ok: false, error: 'not-admitted' });
+      expect(store.end('p1')).toEqual({ ok: false, error: 'not-admitted' });
+      expect(store.end('unknown')).toEqual({
+        ok: false,
+        error: 'not-admitted',
+      });
+      expect(store.exists(consultationId)).toBe(true);
+      expect(store.admit(consultationId, 'd1')).toEqual({
+        ok: true,
+        patientConnectionId: 'p1',
+      });
+    });
+
+    it('refuses the second end', () => {
+      const { store } = admittedSetup();
+      expect(store.end('d1').ok).toBe(true);
+      expect(store.end('p1')).toEqual({ ok: false, error: 'not-admitted' });
+    });
+  });
 });

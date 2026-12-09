@@ -121,10 +121,27 @@ export const PeerLeftSchema = z.strictObject({
 
 export type PeerLeft = z.infer<typeof PeerLeftSchema>;
 
-/** call:end (client → server) and call:ended (server → other client). */
+/**
+ * Why a call ended: someone hung up, the connection was lost, or it never
+ * connected. Lets the other side show the real reason.
+ */
+export const CallEndReasonSchema = z.enum([
+  'hang-up',
+  'connection-lost',
+  'connect-failed',
+]);
+
+export type CallEndReason = z.infer<typeof CallEndReasonSchema>;
+
+/**
+ * call:end (client → server) and call:ended (server → other client). The
+ * server ends the consultation and relays the payload unchanged. Without a
+ * reason it counts as 'hang-up'.
+ */
 export const CallEndSchema = z.strictObject({
   /** Call duration in whole seconds. */
   duration: z.number().int().min(0),
+  reason: CallEndReasonSchema.optional(),
 });
 
 export type CallEnd = z.infer<typeof CallEndSchema>;

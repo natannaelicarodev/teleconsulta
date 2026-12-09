@@ -300,6 +300,48 @@ export class ConsultationStore {
   }
 
   /**
+   * call:end: the doctor or the admitted patient ends the consultation, with
+   * or without the other side connected. The consultation and every binding
+   * to it are deleted, so a later join, GET /consultations/:id or
+   * /ice-servers gets not-found, a relay gets not-admitted, a reserved seat
+   * cannot bring it back, and closing the sockets produces no peer:left.
+   * Before the admission nothing ends: not-admitted, nothing changes.
+   */
+  end(connectionId: string):
+    | {
+        ok: true;
+        consultationId: string;
+        role: ParticipantRole;
+        peerConnectionId: string | null;
+      }
+    | { ok: false; error: 'not-admitted' } {
+    const binding = this.bindings.get(connectionId);
+    const consultation = binding
+      ? this.consultations.get(binding.consultationId)
+      : undefined;
+    const seat = consultation?.patient;
+    if (!binding || !consultation || seat?.status !== 'admitted') {
+      return { ok: false, error: 'not-admitted' };
+    }
+    const peerConnectionId =
+      binding.role === 'doctor'
+        ? seat.connectionId
+        : consultation.doctorConnectionId;
+    for (const id of [consultation.doctorConnectionId, seat.connectionId]) {
+      if (id !== null) {
+        this.bindings.delete(id);
+      }
+    }
+    this.consultations.delete(consultation.id);
+    return {
+      ok: true,
+      consultationId: consultation.id,
+      role: binding.role,
+      peerConnectionId,
+    };
+  }
+
+  /**
    * Who may receive TURN credentials (GET /ice-servers, ADR 0011): the
    * doctor (doctorKey) or the patient (participantToken) of a consultation
    * whose patient is already admitted. Before the admission nobody gets

@@ -39,3 +39,14 @@ Na Etapa 2, o servidor de sinalização passa a guardar consultas e a controlar 
 - A chave do médico não é autenticação: só impede que o paciente se passe pelo médico. Fechar a aba do médico perde a chave, e a saída é criar outra consulta.
 - O paciente que fecha a aba e reabre o link pode ver "sala cheia" por até 60 s. A tela explica que basta tentar de novo em cerca de 1 minuto.
 - Gatilho de revisão: autenticação real ou persistência (fora da fase 1) substituem a chave e o token.
+
+## Alteração (Etapa 3): a consulta termina no `call:end`
+
+Antes, o `call:end` só era repassado ao outro lado, e a consulta continuava com o paciente admitido: um F5 na tela "Chamada encerrada" voltaria a "conectar" sem ninguém do outro lado. Agora:
+
+- O `call:end` do médico **ou do paciente admitido** encerra a consulta, com ou sem o outro lado conectado. Antes da admissão nada termina: o ack é `not-admitted`.
+- O servidor repassa o `call:ended` sem mudança, com o `reason` opcional (`hang-up`, `connection-lost` ou `connect-failed`; sem ele, conta como `hang-up`), e apaga a consulta e os vínculos dos sockets com ela.
+- Depois disso, o join, o `GET /consultations/:id` e o `/ice-servers` daquela consulta dão `not-found` (404 nas rotas HTTP), e o front mostra "Consulta não encontrada ou expirada". Um relay de sinal dá `not-admitted`, porque o socket ficou sem vínculo.
+- A reserva de 60 s do paciente não traz a consulta de volta, e fechar os sockets depois do fim não emite `peer:left`.
+- O `call:end` com `reason: 'connection-lost'` também apaga a consulta. Só o lado que ficou na tela o envia, depois de esgotar a reconexão (PR 4 da Etapa 3); um F5 nunca envia `call:end` e cai na reserva de 60 s. **Conflito a rever na Etapa 4:** quem deu F5 e demorou mais que a reconexão do outro lado encontra a consulta apagada. Isso contraria o item "Retomar a chamada após F5 de qualquer lado" do backlog da Etapa 4 (`plano-fase-1.md`), e a regra precisa ser revista lá.
+- Se os dois lados mandam `call:end` ao mesmo tempo, o primeiro a chegar encerra e o outro recebe `not-admitted`; o `call:ended` é emitido uma vez só.

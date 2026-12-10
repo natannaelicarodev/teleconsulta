@@ -844,6 +844,25 @@ describe('media:state', () => {
     ]);
   });
 
+  it('counts invalid messages against the limit', async () => {
+    const { doctor, patient } = await admitted();
+    const patientGot = record(patient, 'media:state');
+
+    for (let i = 0; i < MEDIA_STATE_LIMIT; i += 1) {
+      expect(
+        await doctor.emitWithAck('media:state', { audio: 1 } as never),
+      ).toEqual({ ok: false, error: 'invalid-payload' });
+    }
+    expect(await doctor.emitWithAck('media:state', MUTED)).toEqual({
+      ok: false,
+      error: 'rate-limited',
+    });
+
+    await flush(doctor);
+    await flush(patient);
+    expect(patientGot).toEqual([]);
+  });
+
   it('keeps the state while the patient is away and hands it over after the join ack', async () => {
     const { consultation, doctor, patient, token } = await admitted();
     const left = next(doctor, 'peer:left');

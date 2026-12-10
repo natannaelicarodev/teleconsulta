@@ -11,6 +11,8 @@ export const ACK_ERRORS = [
   'forbidden',
   'room-full',
   'not-admitted',
+  /** Too many messages of one kind from this connection (media:state). */
+  'rate-limited',
 ] as const;
 
 export const AckErrorSchema = z.enum(ACK_ERRORS);

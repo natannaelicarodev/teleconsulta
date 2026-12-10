@@ -1,5 +1,6 @@
 import {
   CallEndSchema,
+  MediaStateSchema,
   ConsultationJoinSchema,
   EmptyPayloadSchema,
   IceCandidateSchema,
@@ -229,6 +230,30 @@ describe('end of call payloads', () => {
   });
 });
 
+describe('MediaStateSchema', () => {
+  it('accepts every combination of audio and video', () => {
+    for (const audio of [true, false]) {
+      for (const video of [true, false]) {
+        expect(MediaStateSchema.safeParse({ audio, video }).data).toEqual({
+          audio,
+          video,
+        });
+      }
+    }
+  });
+
+  it.each([
+    { audio: true },
+    { video: false },
+    { audio: true, video: false, name: 'Maria' },
+    { audio: 'true', video: false },
+    { audio: 1, video: 0 },
+    null,
+  ])('rejects %j', (value) => {
+    expect(MediaStateSchema.safeParse(value).success).toBe(false);
+  });
+});
+
 describe('event maps', () => {
   it('cover every event of the protocol table', () => {
     expect(Object.keys(clientEventSchemas).sort()).toEqual([
@@ -236,6 +261,7 @@ describe('event maps', () => {
       'consultation:join',
       'lobby:admit',
       'lobby:deny',
+      'media:state',
       'signal:candidate',
       'signal:description',
     ]);
@@ -245,6 +271,7 @@ describe('event maps', () => {
       'lobby:denied',
       'lobby:patient-returned',
       'lobby:patient-waiting',
+      'media:state',
       'peer:left',
       'signal:candidate',
       'signal:description',

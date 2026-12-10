@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Response } from '@playwright/test';
 import { expectNoA11yViolations } from './axe';
 import {
   createConsultation,
@@ -14,8 +14,13 @@ import {
  * server (second webServer in playwright.config.mts).
  */
 
+/** GET /ice-servers, not its CORS preflight (OPTIONS). */
+const isIceServersGet = (response: Response) =>
+  response.url().includes('/ice-servers') &&
+  response.request().method() === 'GET';
+
 test.describe('waiting room', () => {
-  test('patient enters through the link, doctor admits, both are connecting', async ({
+  test('patient enters through the link, doctor admits, both connect over WebRTC', async ({
     page: doctor,
     browser,
   }) => {
@@ -35,16 +40,34 @@ test.describe('waiting room', () => {
     await expect(liveRegion(doctor)).toHaveText(
       `Paciente ${PATIENT_NAME} entrou na sala de espera`,
     );
+    // Both sides fetch GET /ice-servers cross-origin with a bearer token
+    // (CORS preflight). Any failure falls back to STUN in silence and the
+    // call still connects on localhost, so the status is checked here.
+    const doctorIceServers = doctor.waitForResponse(isIceServersGet);
+    const patientIceServers = patient.waitForResponse(isIceServersGet);
+
     // Keyboard only: Enter on "Admitir".
     await doctor.getByRole('button', { name: 'Admitir' }).focus();
     await doctor.keyboard.press('Enter');
 
-    await expect(doctor.getByText('Conectando…')).toBeVisible();
+    // 200 alone is not enough: without Access-Control-Allow-Origin the
+    // browser hides the body from the page and the call drops to STUN.
+    for (const [page, iceServers] of [
+      [doctor, doctorIceServers],
+      [patient, patientIceServers],
+    ] as const) {
+      const response = await iceServers;
+      expect(response.status()).toBe(200);
+      expect(response.headers()['access-control-allow-origin']).toBe(
+        new URL(page.url()).origin,
+      );
+    }
+    await expect(doctor.getByText('Conectado', { exact: true })).toBeVisible();
     await expect(
       doctor.getByRole('heading', { level: 2, name: 'Sala de espera' }),
     ).toBeFocused();
     await expect(liveRegion(doctor)).toHaveText('Paciente admitido');
-    await expect(patient.getByText('Conectando…')).toBeVisible();
+    await expect(patient.getByText('Conectado', { exact: true })).toBeVisible();
     await expect(liveRegion(patient)).toHaveText('O médico admitiu você');
     await expect(
       patient.getByRole('heading', { level: 2, name: 'Consulta' }),
@@ -130,7 +153,7 @@ test.describe('waiting room', () => {
 
     // Still the same seat: the doctor can admit them.
     await doctor.getByRole('button', { name: 'Admitir' }).click();
-    await expect(patient.getByText('Conectando…')).toBeVisible();
+    await expect(patient.getByText('Conectado', { exact: true })).toBeVisible();
   });
 
   test('doctor reloads with a patient waiting: the notice comes back and admitting works', async ({
@@ -149,7 +172,7 @@ test.describe('waiting room', () => {
       `Paciente ${PATIENT_NAME} entrou na sala de espera`,
     );
     await doctor.getByRole('button', { name: 'Admitir' }).click();
-    await expect(patient.getByText('Conectando…')).toBeVisible();
+    await expect(patient.getByText('Conectado', { exact: true })).toBeVisible();
   });
 
   test('a slow /health shows "Acordando o servidor" until the server answers', async ({
@@ -202,5 +225,12 @@ test.describe('waiting room', () => {
 
     await expect(doctor.getByRole('button', { name: 'Admitir' })).toBeVisible();
     await expectNoA11yViolations(doctor);
+
+    // The provisional call state (the call screen arrives in PR 5).
+    await doctor.getByRole('button', { name: 'Admitir' }).click();
+    await expect(doctor.getByText('Conectado', { exact: true })).toBeVisible();
+    await expect(patient.getByText('Conectado', { exact: true })).toBeVisible();
+    await expectNoA11yViolations(doctor);
+    await expectNoA11yViolations(patient);
   });
 });

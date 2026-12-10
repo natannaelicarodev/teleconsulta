@@ -26,6 +26,8 @@ import {
 } from '@/features/consultations/consultation-storage';
 import { useSignalingConfig } from '@/features/consultations/SignalingConfigProvider';
 import { PreCallPanel } from '@/features/devices/components/PreCallPanel';
+import { useLocalMedia } from '@/features/devices/hooks/useLocalMedia';
+import { callStatusText } from '@/features/lobby/call-status';
 import { ConnectionNotice } from '@/features/lobby/components/ConnectionNotice';
 import { ConsultationUnavailable } from '@/features/lobby/components/ConsultationUnavailable';
 import { DeniedView } from '@/features/lobby/components/DeniedView';
@@ -91,6 +93,14 @@ function PatientConsultation({ consultationId }: { consultationId: string }) {
     consultation.isError && consultation.data === undefined;
   const exists = consultation.data != null;
 
+  // The page owns the camera and microphone: the pre-call shows them and
+  // the call sends them. Off once there is nothing more to show.
+  const [finished, setFinished] = useState(false);
+  const media = useLocalMedia({
+    enabled: consultation.data !== null && !finished,
+  });
+  const { localMedia } = media;
+
   // The token from an earlier visit in this tab keeps the seat (ADR 0009).
   const [savedToken] = useState(() => loadParticipantToken(consultationId));
   const options = useMemo<LobbyOptions | null>(
@@ -99,14 +109,23 @@ function PatientConsultation({ consultationId }: { consultationId: string }) {
         ? {
             role: 'patient',
             consultationId,
+            localMedia,
             ...(savedToken === null ? {} : { participantToken: savedToken }),
           }
         : null,
-    [exists, consultationId, savedToken],
+    [exists, consultationId, savedToken, localMedia],
   );
   const { snapshot, send } = useLobby(options);
   const context = snapshot?.context;
   const state = snapshot?.value ?? null;
+  // Adjusted during render: the camera light goes out with "Chamada
+  // encerrada", not one effect later.
+  const nowFinished =
+    state === 'ended' || state === 'denied' || context?.error === 'not-found';
+  if (nowFinished && !finished) {
+    setFinished(true);
+  }
+  const callStatus = callStatusText(state);
   // Kept here, not in the form: the form unmounts while in the waiting
   // room and must show the name again after a refused join.
   const [name, setName] = useState(() => loadPatientName(consultationId) ?? '');
@@ -207,21 +226,23 @@ function PatientConsultation({ consultationId }: { consultationId: string }) {
             </p>
           </StatusPanel>
         )}
-        {state === 'connecting' && (
+        {callStatus !== null && (
           <StatusPanel title="Consulta">
-            <p className="text-lg font-medium">Conectando…</p>
+            <p className="text-lg font-medium">{callStatus}</p>
           </StatusPanel>
         )}
 
-        <section
-          aria-labelledby="devices-title"
-          className="flex flex-col gap-4"
-        >
-          <h2 id="devices-title" className="text-xl font-semibold">
-            Câmera e microfone
-          </h2>
-          <PreCallPanel />
-        </section>
+        {!finished && (
+          <section
+            aria-labelledby="devices-title"
+            className="flex flex-col gap-4"
+          >
+            <h2 id="devices-title" className="text-xl font-semibold">
+              Câmera e microfone
+            </h2>
+            <PreCallPanel media={media} />
+          </section>
+        )}
       </section>
     </>
   );

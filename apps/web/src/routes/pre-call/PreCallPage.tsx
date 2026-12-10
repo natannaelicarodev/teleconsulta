@@ -1,8 +1,10 @@
 import { Link } from 'react-router';
 import { Button } from '@/components/ui/button';
 import { PreCallPanel } from '@/features/devices/components/PreCallPanel';
+import { useLocalMedia } from '@/features/devices/hooks/useLocalMedia';
 
 export function PreCallPage() {
+  const media = useLocalMedia();
   return (
     <section className="flex flex-col gap-6">
       <title>Pré-chamada · Teleconsulta</title>
@@ -13,7 +15,7 @@ export function PreCallPage() {
         </p>
       </div>
 
-      <PreCallPanel />
+      <PreCallPanel media={media} />
 
       <Button asChild variant="outline" className="self-start">
         <Link to="/">Voltar para o início</Link>

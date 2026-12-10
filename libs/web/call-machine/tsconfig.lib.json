@@ -13,6 +13,12 @@
   "references": [
     {
       "path": "../../shared/contracts/tsconfig.lib.json"
+    },
+    {
+      "path": "../media/tsconfig.lib.json"
+    },
+    {
+      "path": "../webrtc/tsconfig.lib.json"
     }
   ],
   "exclude": [

@@ -6,8 +6,9 @@ import {
   PATIENT_NAME,
 } from './lobby-helpers';
 
-// Main waiting-room flow in Firefox (project "firefox").
-test('waiting room in Firefox: link, waiting, admitted', async ({
+// Main waiting-room flow in Firefox (project "firefox"), up to a real
+// WebRTC connection between the two pages.
+test('waiting room in Firefox: link, waiting, admitted, connected', async ({
   page: doctor,
   browser,
 }) => {
@@ -18,6 +19,6 @@ test('waiting room in Firefox: link, waiting, admitted', async ({
   await expect(doctor.getByText(PATIENT_NAME, { exact: true })).toBeVisible();
   await doctor.getByRole('button', { name: 'Admitir' }).click();
 
-  await expect(doctor.getByText('Conectando…')).toBeVisible();
-  await expect(patient.getByText('Conectando…')).toBeVisible();
+  await expect(doctor.getByText('Conectado', { exact: true })).toBeVisible();
+  await expect(patient.getByText('Conectado', { exact: true })).toBeVisible();
 });

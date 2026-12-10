@@ -33,6 +33,8 @@ O evento `mute` da track remota não serve para isso:
 
 O aviso vem então de um evento explícito pela sinalização, `media:state` (`{ audio, video }`), com o último estado de cada lado guardado no servidor e entregue a quem entra de novo. O contrato e o servidor entram num PR próprio, entre o PR 3 e o PR 4 da Etapa 3.
 
+O estado enviado é o da mídia de fato, não só o dos botões (PR 4): `audio` é o microfone ligado e existente, `video` é a track da câmera presente. Uma câmera que falha ou é desconectada no meio da chamada também aparece como desligada para o outro lado. Durante um `getUserMedia` em andamento (troca de câmera), o último estado enviado é mantido, para não mostrar um "câmera desligada" passageiro.
+
 ## Alternativas descartadas
 
 - `addTransceiver` nos dois lados: 4 m-lines.
@@ -45,3 +47,18 @@ O aviso vem então de um evento explícito pela sinalização, `media:state` (`{
 - O paciente nunca oferta no fluxo normal. Numa renegociação do médico (como o ICE restart da Etapa 4), o mesmo caminho da resposta vale.
 - O `RTCPeerConnection` falso de `@teleconsulta/webrtc/testing` reproduz as regras de que a sessão depende (`recvonly` vindo da oferta, direção da resposta, `negotiationneeded` só em `stable`), com testes de controle que mostram que ele pega o erro. O comportamento real é provado no E2E com dois navegadores (PR 5).
 - A troca de dispositivo da Etapa 4 usa o mesmo `replaceTrack`, sem mudança na negociação.
+
+### Firefox no CI sem IPv6 (PR 4, 2026-12-10)
+
+No E2E, o Firefox não conectava dentro do contêiner do Playwright, e o Chromium conectava. Reproduzido com `@playwright/test` 1.65.2 e Firefox 159, na imagem `mcr.microsoft.com/playwright:v1.65.2-noble` (fixada em `apps/web-e2e/Dockerfile`). A coleta de ICE começava e as duas trilhas falhavam na hora: zero candidatos e `iceConnectionState` direto em `failed`.
+
+Um diagnóstico temporário no PR #31 contou candidatos e estados, sem registrar endereços.
+
+- **O contêiner** (visto pelo processo do teste, em Node) tinha `lo` com IPv4 e IPv6 e `eth0` só com IPv4.
+- **O Firefox**, pelo próprio log, recebia 3 endereços (`OnStunAddrsAvailable: receiving (3) stun addrs`), começava a coleta (`StartGathering`) e marcava as trilhas como falhas logo em seguida.
+- **Variações que não resolveram:** IP do candidato escondido ou à mostra, loopback ligado, sandbox do processo de rede desligado, transporte do WebRTC fora desse processo.
+- **O que resolveu:** IPv6 desligado no contêiner (`--sysctl net.ipv6.conf.all.disable_ipv6=1` nas `options` do job E2E). Todas as rodadas conectaram nos dois lados, e a suíte inteira passou sem nova tentativa (run 48633636102).
+
+O sintoma é o do [bug 2047344 do Firefox](https://bugzilla.mozilla.org/show_bug.cgi?id=2047344): Linux sem rota padrão IPv6, coleta sem candidato nenhum. O bug está aberto e não foi confirmado pela Mozilla, e o relato original também usa o Firefox do Playwright. Nós só reproduzimos o problema nesse Firefox, dentro do contêiner do CI. A correção fica só no contêiner; o app não muda. Para saber se a opção ainda é necessária, retire-a numa atualização do Playwright ou do Firefox e veja se o `lobby-firefox` continua passando.
+
+**Limitação conhecida:** no CI, a coleta falhava antes de qualquer candidato, inclusive os do STUN. O TURN não foi testado. Um usuário real com Firefox no Linux sem rota padrão IPv6 pode ter o mesmo problema, mas isso não foi reproduzido fora do CI.

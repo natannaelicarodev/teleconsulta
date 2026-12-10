@@ -51,6 +51,32 @@ describe('useLocalMedia', () => {
     expect(stream && tracksOf(stream).map((t) => t.stopCalls)).toEqual([1, 1]);
   });
 
+  it('while disabled, opens no device', async () => {
+    const fake = createFakeMediaEnv();
+    renderHook(() => useLocalMedia({ env: fake.env, enabled: false }));
+    await settle();
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it('stops every track when disabled (the call ended), keeping the same object', async () => {
+    const fake = createFakeMediaEnv();
+    const { result, rerender } = renderHook(
+      ({ enabled }) => useLocalMedia({ env: fake.env, enabled }),
+      { initialProps: { enabled: true } },
+    );
+    await settle();
+    const stream = fake.calls[0]?.grant();
+    await settle();
+    const object = result.current.localMedia;
+
+    rerender({ enabled: false });
+    await settle();
+
+    expect(stream && tracksOf(stream).map((t) => t.stopCalls)).toEqual([1, 1]);
+    expect(result.current.localMedia).toBe(object);
+    expect(result.current.localMedia.getSnapshot().running).toBe(false);
+  });
+
   it('works under StrictMode (start, stop, start)', async () => {
     const fake = createFakeMediaEnv();
     const { result } = renderHook(() => useLocalMedia({ env: fake.env }), {

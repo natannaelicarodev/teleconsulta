@@ -4,7 +4,7 @@ import { DeviceSelect } from './DeviceSelect';
 import { MicCheckPanel } from './MicCheckPanel';
 import { MediaErrorList } from './MediaErrorList';
 import { MediaToggles } from './MediaToggles';
-import { useLocalMedia } from '../hooks/useLocalMedia';
+import type { LocalMediaControls } from '../hooks/useLocalMedia';
 import { useMicCheck } from '../hooks/useMicCheck';
 import { describeMissingDevices } from '../media-error-messages';
 
@@ -31,10 +31,10 @@ function previewPlaceholder(
 /**
  * Camera preview, device toggles and selectors, microphone check and media
  * errors: the pre-call checks, shared by the pre-call page and both
- * waiting-room screens. Owns the local media: stops every track on unmount.
+ * waiting-room screens. The page owns the local media (useLocalMedia) and
+ * passes it here, so the call uses the same tracks.
  */
-export function PreCallPanel() {
-  const media = useLocalMedia();
+export function PreCallPanel({ media }: { media: LocalMediaControls }) {
   const notice = describeMissingDevices(media.missing);
   const outputs = media.devices?.hasLabels ? media.devices.audioOutputs : null;
   const micCheck = useMicCheck({

@@ -1,5 +1,6 @@
 import {
   createSignalingClient,
+  type PeerSessionFactory,
   type SignalingClient,
 } from '@teleconsulta/call-machine';
 import { createContext, useContext, type ReactNode } from 'react';
@@ -12,6 +13,11 @@ import { signalingUrl } from '@/lib/env';
 export interface SignalingConfig {
   baseUrl: string;
   createClient: (url: string) => SignalingClient;
+  /**
+   * Tests only: fake peer sessions. Without it the call machine uses the
+   * real one (libs/web/webrtc), which the app never imports.
+   */
+  createPeerSession?: PeerSessionFactory;
 }
 
 const defaultConfig: SignalingConfig = {

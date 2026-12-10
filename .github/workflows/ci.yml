@@ -77,7 +77,10 @@ jobs:
     container:
       image: ${{ needs.playwright-image.outputs.image }}
       # Chromium uses shared memory; the default 64 MB can crash it.
-      options: --ipc=host
+      # IPv6 off: the container has IPv6 only on lo, with no IPv6 default
+      # route, and Firefox's ICE gathering then yields no candidate at all
+      # (https://bugzilla.mozilla.org/show_bug.cgi?id=2047344).
+      options: --ipc=host --sysctl net.ipv6.conf.all.disable_ipv6=1
     # Firefox refuses to start as root when $HOME (/github/home) belongs to
     # another user (pwuser in the image); Playwright's documented workaround.
     # Job-wide, so git, npm and the browsers share one home directory.

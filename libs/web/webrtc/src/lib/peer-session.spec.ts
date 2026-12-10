@@ -257,6 +257,29 @@ describe('createPeerSession', () => {
       expect(descriptions(doctor.sent)).toHaveLength(1);
     });
 
+    it('retries a track whose replaceTrack failed', async () => {
+      const { wire, doctor } = pair();
+      doctor.session.start();
+      await wire.deliverAll();
+      const sender = byKind(doctor.pc, 'video').sender;
+      const refused = new DOMException('no', 'InvalidModificationError');
+      sender.rejectNextReplaceTrack = refused;
+      const camera = track('video');
+
+      doctor.session.setLocalTracks({ video: camera });
+      await settle();
+      expect(doctor.errors).toEqual([
+        { kind: 'negotiation-failed', cause: refused },
+      ]);
+      expect(sender.track).toBeNull();
+
+      // Asking again for the same track reaches the sender.
+      doctor.session.setLocalTracks({ video: camera });
+      await settle();
+      expect(sender.track).toBe(camera);
+      expect(sender.replaceTrackCalls).toBe(2);
+    });
+
     it('does nothing on start() for the polite side', async () => {
       const patient = side('patient', null);
 
@@ -453,6 +476,43 @@ describe('createPeerSession', () => {
       expect(stream?.getTracks()).toHaveLength(2);
       expect(doctor.streams).toHaveLength(1);
       expect(doctor.streams[0]?.getTracks()).toHaveLength(2);
+    });
+
+    it('passes the ICE servers and the transport policy to the connection', () => {
+      const iceServers = [{ urls: 'stun:stun.cloudflare.com:3478' }];
+      let relay: FakePeerConnection | null = null;
+      let plain: FakePeerConnection | null = null;
+      const options = {
+        polite: false,
+        iceServers,
+        sendSignal: async () => undefined,
+        createMediaStream: () =>
+          new FakeMediaStream() as unknown as MediaStream,
+      };
+
+      createPeerSession({
+        ...options,
+        iceTransportPolicy: 'relay',
+        createPeerConnection: (configuration) => {
+          relay = new FakePeerConnection(configuration);
+          return relay as unknown as RTCPeerConnection;
+        },
+      });
+      createPeerSession({
+        ...options,
+        createPeerConnection: (configuration) => {
+          plain = new FakePeerConnection(configuration);
+          return plain as unknown as RTCPeerConnection;
+        },
+      });
+
+      expect((relay as FakePeerConnection | null)?.configuration).toEqual({
+        iceServers,
+        iceTransportPolicy: 'relay',
+      });
+      expect((plain as FakePeerConnection | null)?.configuration).toEqual({
+        iceServers,
+      });
     });
 
     it('reports the connection state', () => {

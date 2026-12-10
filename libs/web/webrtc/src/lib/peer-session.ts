@@ -144,8 +144,14 @@ export function createPeerSession(options: PeerSessionOptions): PeerSession {
       if (current === wanted[kind]) {
         continue;
       }
-      requested.set(sender, wanted[kind]);
-      sender.replaceTrack(wanted[kind]).catch((cause: unknown) => {
+      const track = wanted[kind];
+      requested.set(sender, track);
+      sender.replaceTrack(track).catch((cause: unknown) => {
+        // Forget the failed request, so asking for the same track again
+        // retries instead of being skipped as already applied.
+        if (requested.get(sender) === track) {
+          requested.delete(sender);
+        }
         fail('negotiation-failed', cause);
       });
     }

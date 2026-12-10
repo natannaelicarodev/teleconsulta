@@ -40,9 +40,16 @@ export class FakeMediaStream {
 export class FakeSender {
   track: FakeTrack | null = null;
   replaceTrackCalls = 0;
+  /** Makes the next replaceTrack reject with this error. */
+  rejectNextReplaceTrack: unknown = null;
 
   async replaceTrack(track: FakeTrack | null): Promise<void> {
     this.replaceTrackCalls += 1;
+    if (this.rejectNextReplaceTrack !== null) {
+      const error = this.rejectNextReplaceTrack;
+      this.rejectNextReplaceTrack = null;
+      throw error;
+    }
     this.track = track;
   }
 }

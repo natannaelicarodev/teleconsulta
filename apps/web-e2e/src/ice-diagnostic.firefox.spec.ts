@@ -1,3 +1,4 @@
+import { networkInterfaces } from 'node:os';
 import {
   expect,
   firefox,
@@ -14,25 +15,32 @@ import {
 
 /*
  * TEMPORARY diagnostic for the lobby-firefox failure in CI (PR #31): ICE
- * fails ~37 ms after "Admitir" in the Playwright container. It runs the real
- * doctor/patient flow twice, with the project's Firefox (A) and with a
- * Firefox whose host candidates are not hidden behind mDNS names (B), and
- * only reports: candidate counts by type and address shape (never an
- * address) and the ICE states seen. It asserts nothing.
+ * fails ~37 ms after "Admitir" in the Playwright container, and run
+ * 48582284575 showed zero local candidates with and without mDNS
+ * obfuscation. This run adds the container's interfaces (as seen by Node),
+ * signaling and gathering states, the end of gathering, the transceivers in
+ * the offer, and two rounds with loopback candidates on.
+ * It only reports shapes and counts, never an address, and judges nothing.
  * Removed in the commit that fixes the cause.
  */
 
 interface IceRecord {
   local: Record<string, number>;
   remote: Record<string, number>;
-  states: string[];
+  ice: string[];
+  signaling: string[];
+  gathering: string[];
+  gatheringDone: boolean;
+  offers: { transceivers: number; dataChannels: number }[];
 }
+
+type Prefs = Record<string, string | number | boolean>;
 
 interface DiagnosticWindow {
   __ice: IceRecord[];
 }
 
-/** Installed before the app: counts candidates as they happen. */
+/** Installed before the app: records each event as it happens. */
 function instrumentPeerConnections(): void {
   const shapeOf = (address: string): string => {
     if (address.endsWith('.local')) return 'mdns';
@@ -56,17 +64,55 @@ function instrumentPeerConnections(): void {
   (window as unknown as DiagnosticWindow).__ice = records;
   const Native = window.RTCPeerConnection;
   window.RTCPeerConnection = class extends Native {
-    readonly record: IceRecord = { local: {}, remote: {}, states: [] };
+    readonly record: IceRecord = {
+      local: {},
+      remote: {},
+      ice: [],
+      signaling: [],
+      gathering: [],
+      gatheringDone: false,
+      offers: [],
+    };
+    dataChannels = 0;
     constructor(configuration?: RTCConfiguration) {
       super(configuration);
       const record = this.record;
       records.push(record);
-      this.addEventListener('icecandidate', (event) =>
-        count(record.local, keyOf(event.candidate?.candidate)),
-      );
+      this.addEventListener('icecandidate', (event) => {
+        if (event.candidate === null || event.candidate.candidate === '') {
+          record.gatheringDone = true;
+        }
+        count(record.local, keyOf(event.candidate?.candidate));
+      });
       this.addEventListener('iceconnectionstatechange', () =>
-        record.states.push(this.iceConnectionState),
+        record.ice.push(this.iceConnectionState),
       );
+      this.addEventListener('signalingstatechange', () =>
+        record.signaling.push(this.signalingState),
+      );
+      this.addEventListener('icegatheringstatechange', () =>
+        record.gathering.push(this.iceGatheringState),
+      );
+    }
+    override createDataChannel(
+      label: string,
+      options?: RTCDataChannelInit,
+    ): RTCDataChannel {
+      this.dataChannels += 1;
+      return super.createDataChannel(label, options);
+    }
+    // Perfect negotiation calls setLocalDescription() without arguments:
+    // from "stable" it creates the offer.
+    override setLocalDescription(
+      description?: RTCLocalSessionDescriptionInit,
+    ): Promise<void> {
+      if (this.signalingState === 'stable') {
+        this.record.offers.push({
+          transceivers: this.getTransceivers().length,
+          dataChannels: this.dataChannels,
+        });
+      }
+      return super.setLocalDescription(description);
     }
     override addIceCandidate(
       candidate?: RTCIceCandidateInit | null,
@@ -74,7 +120,19 @@ function instrumentPeerConnections(): void {
       count(this.record.remote, keyOf(candidate?.candidate));
       return super.addIceCandidate(candidate ?? undefined);
     }
-  } as typeof RTCPeerConnection;
+  } as unknown as typeof RTCPeerConnection;
+}
+
+/** The container's interfaces as Node sees them: shapes only. */
+function interfaceShapes() {
+  return Object.entries(networkInterfaces()).flatMap(([name, entries]) =>
+    (entries ?? []).map((entry) => ({
+      name,
+      family: entry.family,
+      internal: entry.internal,
+      linkLocal: entry.address.toLowerCase().startsWith('fe80'),
+    })),
+  );
 }
 
 const readRecords = (page: Page) =>
@@ -84,7 +142,7 @@ const TERMINAL = ['connected', 'completed', 'failed', 'closed'];
 const settled = (records: IceRecord[]) =>
   records.length > 0 &&
   records.every((record) =>
-    record.states.some((state) => TERMINAL.includes(state)),
+    record.ice.some((state) => TERMINAL.includes(state)),
   );
 
 async function runFlow(browser: Browser, baseURL: string) {
@@ -108,7 +166,7 @@ async function runFlow(browser: Browser, baseURL: string) {
     .toBe(true)
     .then(
       () => 'settled',
-      (error: unknown) => `not settled: ${String(error).split('\n')[0]}`,
+      () => 'timeout',
     );
   const result = {
     outcome,
@@ -120,35 +178,48 @@ async function runFlow(browser: Browser, baseURL: string) {
   return result;
 }
 
-test('ICE diagnostic (temporary): mDNS host candidates in the container', async ({
+async function runWithPrefs(
+  baseURL: string,
+  projectPrefs: Prefs | undefined,
+  extra: Prefs,
+) {
+  const browser = await firefox.launch({
+    firefoxUserPrefs: { ...projectPrefs, ...extra },
+  });
+  const result = await runFlow(browser, baseURL);
+  await browser.close();
+  return result;
+}
+
+test('ICE diagnostic (temporary): Firefox candidates in the container', async ({
   browser,
   baseURL,
 }, testInfo) => {
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   const url = baseURL ?? 'http://localhost:4300';
-  const roundA = await runFlow(browser, url);
-
   const projectPrefs = (
     testInfo.project.use.launchOptions as {
-      firefoxUserPrefs?: Record<string, unknown>;
+      firefoxUserPrefs?: Prefs;
     }
   ).firefoxUserPrefs;
-  const browserB = await firefox.launch({
-    firefoxUserPrefs: {
-      ...projectPrefs,
-      'media.peerconnection.ice.obfuscate_host_addresses': false,
-    },
-  });
-  const roundB = await runFlow(browserB, url);
-  await browserB.close();
+  const noObfuscation = {
+    'media.peerconnection.ice.obfuscate_host_addresses': false,
+  };
+  const loopback = { 'media.peerconnection.ice.loopback': true };
 
-  const report = { A_projectPrefs: roundA, B_noObfuscation: roundB };
-  // Only proves both rounds ran: the diagnostic reports, it does not judge.
-  expect([roundA.outcome, roundB.outcome]).toEqual([
-    expect.any(String),
-    expect.any(String),
-  ]);
-  console.log(`ICE-DIAGNOSTIC ${JSON.stringify(report, null, 2)}`);
+  const report = {
+    interfaces: interfaceShapes(),
+    A_projectPrefs: await runFlow(browser, url),
+    B_noObfuscation: await runWithPrefs(url, projectPrefs, noObfuscation),
+    C_loopback: await runWithPrefs(url, projectPrefs, loopback),
+    D_loopbackNoObfuscation: await runWithPrefs(url, projectPrefs, {
+      ...loopback,
+      ...noObfuscation,
+    }),
+  };
+  // Only proves the rounds ran: the diagnostic reports, it does not judge.
+  expect(Object.keys(report)).toHaveLength(5);
+  console.log(`ICE-DIAGNOSTIC ${JSON.stringify(report)}`);
   await testInfo.attach('ice-diagnostic.json', {
     body: JSON.stringify(report, null, 2),
     contentType: 'application/json',

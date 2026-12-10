@@ -3,6 +3,7 @@ import {
   ConsultationJoinSchema,
   IceCandidateSchema,
   LobbyDecisionSchema,
+  MediaStateSchema,
   SessionDescriptionSchema,
   type Ack,
   type ClientToServerEvents,
@@ -11,7 +12,11 @@ import {
 } from '@teleconsulta/contracts';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Server, Socket } from 'socket.io';
-import type { ConsultationStore } from './consultation-store';
+import type { Clock, ConsultationStore } from './consultation-store';
+
+/** media:state per connection: at most this many per window (sliding). */
+export const MEDIA_STATE_LIMIT = 5;
+export const MEDIA_STATE_WINDOW_MS = 1_000;
 
 type LobbyServer = Server<ClientToServerEvents, ServerToClientEvents>;
 type LobbySocket = Socket<ClientToServerEvents, ServerToClientEvents>;
@@ -32,6 +37,7 @@ export function registerLobbyGateway(
   io: LobbyServer,
   store: ConsultationStore,
   log: FastifyBaseLogger,
+  clock: Clock,
 ): void {
   const disconnectConnection = (connectionId: string | null): void => {
     if (connectionId !== null) {
@@ -40,6 +46,16 @@ export function registerLobbyGateway(
   };
 
   io.on('connection', (socket: LobbySocket) => {
+    /** Who just joined gets the other side's last media:state, after the ack. */
+    const sendPeerMediaState = (): void => {
+      const state = store.peerMediaStateFor(socket.id);
+      if (state !== null) {
+        socket.emit('media:state', state);
+      }
+    };
+    /** When this connection's recent media:state messages arrived. */
+    const mediaStateTimes: number[] = [];
+
     socket.on('consultation:join', (payload: unknown, ack: unknown) => {
       const respond = acknowledger<JoinAck>(ack);
       const join = parse(ConsultationJoinSchema, payload, respond);
@@ -77,6 +93,7 @@ export function registerLobbyGateway(
           'joined',
         );
         respond({ ok: true, role: 'doctor', patient: result.patient });
+        sendPeerMediaState();
         return;
       }
 
@@ -114,6 +131,7 @@ export function registerLobbyGateway(
         participantToken: result.participantToken,
         status: result.status,
       });
+      sendPeerMediaState();
 
       if (result.doctorConnectionId !== null && result.notifyDoctor !== null) {
         const event =
@@ -204,6 +222,43 @@ export function registerLobbyGateway(
         },
         'consultation ended',
       );
+      respond({ ok: true });
+    });
+
+    socket.on('media:state', (payload: unknown, ack: unknown) => {
+      const respond = acknowledger<Ack>(ack);
+      if (!respond) {
+        return;
+      }
+      // Counted before validation: invalid messages also cost.
+      const now = clock.now();
+      while (
+        mediaStateTimes.length > 0 &&
+        now - (mediaStateTimes[0] ?? now) >= MEDIA_STATE_WINDOW_MS
+      ) {
+        mediaStateTimes.shift();
+      }
+      if (mediaStateTimes.length >= MEDIA_STATE_LIMIT) {
+        respond({ ok: false, error: 'rate-limited' });
+        return;
+      }
+      mediaStateTimes.push(now);
+
+      const parsed = parse(MediaStateSchema, payload, respond);
+      if (!parsed) {
+        return;
+      }
+      // A new object with only the known fields: never the received one.
+      const state = { audio: parsed.audio, video: parsed.video };
+      const result = store.setMediaState(socket.id, state);
+      if (!result.ok) {
+        respond({ ok: false, error: result.error });
+        return;
+      }
+      // The same state again is not relayed.
+      if (result.changed && result.peerConnectionId !== null) {
+        io.to(result.peerConnectionId).emit('media:state', state);
+      }
       respond({ ok: true });
     });
 

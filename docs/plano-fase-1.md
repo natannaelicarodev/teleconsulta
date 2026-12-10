@@ -111,9 +111,10 @@ stateDiagram-v2
     SalaDeEspera --> Conectando: admitido
     SalaDeEspera --> Recusado: recusado
     Conectando --> Conectado: ICE conectado
+    Conectando --> Encerrado: falhou ou 30 s sem conectar
     Conectado --> Reconectando: rede caiu
     Reconectando --> Conectado: reconectou
-    Reconectando --> Encerrado: tempo esgotado
+    Reconectando --> Encerrado: 30 s sem voltar
     Recusado --> [*]
     Encerrado --> [*]
 ```

@@ -142,3 +142,44 @@ describe('describeHomeChange', () => {
     ).toBeNull();
   });
 });
+
+describe('call states (their announcements arrive with the call screen)', () => {
+  const steps = [
+    'connecting',
+    'connected',
+    'reconnecting',
+    'connected',
+    'ended',
+  ];
+
+  it('the doctor hears only "Paciente admitido", once', () => {
+    const said = steps.map((state, index) =>
+      describeDoctorChange(
+        doctor({
+          state: index === 0 ? 'preCall' : (steps[index - 1] ?? ''),
+          patientStatus: 'admitted',
+          patientName: 'Maria Exemplo',
+        }),
+        doctor({
+          state,
+          patientStatus: 'admitted',
+          patientName: 'Maria Exemplo',
+        }),
+      ),
+    );
+    expect(said).toEqual(['Paciente admitido', null, null, null, null]);
+  });
+
+  it('the patient hears only "O médico admitiu você", once', () => {
+    const said = steps.map((state, index) =>
+      describePatientChange(
+        patient({
+          state: index === 0 ? 'lobby' : (steps[index - 1] ?? ''),
+          joined: true,
+        }),
+        patient({ state, joined: true }),
+      ),
+    );
+    expect(said).toEqual(['O médico admitiu você', null, null, null, null]);
+  });
+});

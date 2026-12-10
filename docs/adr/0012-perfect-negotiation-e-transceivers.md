@@ -33,6 +33,8 @@ O evento `mute` da track remota não serve para isso:
 
 O aviso vem então de um evento explícito pela sinalização, `media:state` (`{ audio, video }`), com o último estado de cada lado guardado no servidor e entregue a quem entra de novo. O contrato e o servidor entram num PR próprio, entre o PR 3 e o PR 4 da Etapa 3.
 
+O estado enviado é o da mídia de fato, não só o dos botões (PR 4): `audio` é o microfone ligado e existente, `video` é a track da câmera presente. Uma câmera que falha ou é desconectada no meio da chamada também aparece como desligada para o outro lado. Durante um `getUserMedia` em andamento (troca de câmera), o último estado enviado é mantido, para não mostrar um "câmera desligada" passageiro.
+
 ## Alternativas descartadas
 
 - `addTransceiver` nos dois lados: 4 m-lines.

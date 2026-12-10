@@ -5,6 +5,7 @@ import type { SignalingClientEvent } from '@teleconsulta/call-machine';
 import { saveDoctorKey } from '@/features/consultations/consultation-storage';
 import { WAKE_FAILED_MESSAGE } from '@/features/server-wakeup/ServerWakeupNotice';
 import { awakeServer, stubFetch } from '@/test-utils/fake-fetch';
+import { createFakeMedia } from '@/test-utils/fake-media';
 import type { FakeSignalingClient } from '@/test-utils/fake-signaling';
 import { renderApp } from '@/test-utils/render-app';
 
@@ -226,5 +227,57 @@ describe('DoctorPage', () => {
         screen.getByText('Nenhum paciente na sala de espera ainda.'),
       ).toBeTruthy();
     });
+  });
+});
+
+describe('DoctorPage during the call', () => {
+  async function inCallWithMedia() {
+    const media = createFakeMedia();
+    saveDoctorKey(CONSULTATION_ID, DOCTOR_KEY);
+    stubFetch(awakeServer([CONSULTATION_ID]));
+    const app = renderApp(`/medico/${CONSULTATION_ID}`, {
+      media: media.value,
+    });
+    await waitFor(() => expect(app.signaling.clients).toHaveLength(1));
+    const tracks = await media.grant();
+    const client = app.signaling.latest();
+    emit(client, { type: 'connection', connection: 'connected' });
+    // Reload after admitting: the join says the patient is admitted.
+    emit(client, {
+      type: 'joined',
+      ack: {
+        ok: true,
+        role: 'doctor',
+        patient: { name: 'Maria Exemplo', status: 'admitted' },
+      },
+    });
+    await waitFor(() => expect(app.signaling.peers.sessions).toHaveLength(1));
+    return { ...app, client, tracks };
+  }
+
+  it('starts the call as the impolite side and shows the provisional states', async () => {
+    const { signaling } = await inCallWithMedia();
+    expect(signaling.peers.latest().options.polite).toBe(false);
+    expect(signaling.peers.latest().startCalls).toBe(1);
+    expect(screen.getByText('Conectando…')).toBeTruthy();
+    act(() => signaling.peers.latest().setState('connected'));
+    expect(screen.getByText('Conectado')).toBeTruthy();
+    act(() => signaling.peers.latest().setState('failed'));
+    expect(screen.getByText('Reconectando…')).toBeTruthy();
+  });
+
+  it('turns the camera off when the call ends', async () => {
+    const { client, signaling, tracks } = await inCallWithMedia();
+    act(() => signaling.peers.latest().setState('connected'));
+    emit(client, {
+      type: 'call-ended',
+      end: { duration: 5, reason: 'connection-lost' },
+    });
+    expect(screen.getByText('Chamada encerrada')).toBeTruthy();
+    expect(tracks.length).toBeGreaterThan(0);
+    expect(tracks.every((track) => track.readyState === 'ended')).toBe(true);
+    expect(
+      screen.queryByRole('heading', { name: 'Câmera e microfone' }),
+    ).toBeNull();
   });
 });

@@ -4,6 +4,7 @@ import { useParams } from 'react-router';
 import { AlertRegion } from '@/components/AlertRegion';
 import { LiveRegion } from '@/components/LiveRegion';
 import { PreCallPanel } from '@/features/devices/components/PreCallPanel';
+import { useLocalMedia } from '@/features/devices/hooks/useLocalMedia';
 import { loadDoctorKey } from '@/features/consultations/consultation-storage';
 import { ConnectionNotice } from '@/features/lobby/components/ConnectionNotice';
 import { ConsultationUnavailable } from '@/features/lobby/components/ConsultationUnavailable';
@@ -51,6 +52,11 @@ function DoctorConsultation({ consultationId }: { consultationId: string }) {
   const [doctorKey] = useState(() => loadDoctorKey(consultationId));
   const wakeup = useServerWakeup({ enabled: doctorKey !== null });
   const ready = wakeup.status === 'ready';
+  // The page owns the camera and microphone: the pre-call shows them and
+  // the call sends them. Off once there is nothing more to show.
+  const [finished, setFinished] = useState(false);
+  const media = useLocalMedia({ enabled: doctorKey !== null && !finished });
+  const { localMedia } = media;
   const options = useMemo<LobbyOptions | null>(
     () =>
       ready && doctorKey !== null
@@ -59,12 +65,20 @@ function DoctorConsultation({ consultationId }: { consultationId: string }) {
             consultationId,
             displayName: DOCTOR_DISPLAY_NAME,
             doctorKey,
+            localMedia,
           }
         : null,
-    [ready, doctorKey, consultationId],
+    [ready, doctorKey, consultationId, localMedia],
   );
   const { snapshot, send } = useLobby(options);
   const context = snapshot?.context;
+  // Adjusted during render: the camera light goes out with "Chamada
+  // encerrada", not one effect later.
+  const nowFinished =
+    snapshot?.value === 'ended' || context?.error === 'not-found';
+  if (nowFinished && !finished) {
+    setFinished(true);
+  }
 
   const view: DoctorView = {
     wake: wakeup.status,
@@ -125,16 +139,20 @@ function DoctorConsultation({ consultationId }: { consultationId: string }) {
           onAdmit={() => send({ type: 'ADMIT' })}
           onDeny={() => send({ type: 'DENY' })}
         />
-        <PatientLinkPanel consultationId={consultationId} />
-        <section
-          aria-labelledby="devices-title"
-          className="flex flex-col gap-4"
-        >
-          <h2 id="devices-title" className="text-xl font-semibold">
-            Câmera e microfone
-          </h2>
-          <PreCallPanel />
-        </section>
+        {!finished && (
+          <>
+            <PatientLinkPanel consultationId={consultationId} />
+            <section
+              aria-labelledby="devices-title"
+              className="flex flex-col gap-4"
+            >
+              <h2 id="devices-title" className="text-xl font-semibold">
+                Câmera e microfone
+              </h2>
+              <PreCallPanel media={media} />
+            </section>
+          </>
+        )}
       </section>
     </>
   );

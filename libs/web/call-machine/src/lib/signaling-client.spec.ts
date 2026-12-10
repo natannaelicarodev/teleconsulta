@@ -524,6 +524,151 @@ describe('createSignalingClient', () => {
     });
   });
 
+  describe('call requests', () => {
+    const OFFER = { type: 'offer' as const, sdp: 'v=0 offer' };
+    const CANDIDATE = {
+      candidate: 'candidate:1 1 udp 1 10.0.0.1 9 typ host',
+      sdpMid: '0',
+    };
+    const requests = [
+      {
+        name: 'sendDescription',
+        send: (client: SignalingClient) => client.sendDescription(OFFER),
+        event: 'signal:description',
+        payload: OFFER,
+      },
+      {
+        name: 'sendCandidate',
+        send: (client: SignalingClient) => client.sendCandidate(CANDIDATE),
+        event: 'signal:candidate',
+        payload: CANDIDATE,
+      },
+      {
+        name: 'sendMediaState',
+        send: (client: SignalingClient) =>
+          client.sendMediaState({ audio: false, video: true }),
+        event: 'media:state',
+        payload: { audio: false, video: true },
+      },
+      {
+        name: 'endCall',
+        send: (client: SignalingClient) =>
+          client.endCall(42, 'connection-lost'),
+        event: 'call:end',
+        payload: { duration: 42, reason: 'connection-lost' },
+      },
+    ] as const;
+
+    function connected() {
+      const started = setup();
+      started.client.join(DOCTOR_JOIN);
+      started.socket.serverConnects();
+      return started;
+    }
+
+    it.each(requests)(
+      '$name sends $event and resolves with the ack',
+      async ({ send, event, payload }) => {
+        const { socket, client } = connected();
+        const result = send(client);
+        expect(socket.lastSent()).toMatchObject({
+          event,
+          payload,
+          timeoutMs: ACK_TIMEOUT_MS,
+        });
+        socket.lastSent().respond({ ok: true });
+        await expect(result).resolves.toEqual({ ok: true });
+      },
+    );
+
+    it.each(requests)(
+      '$name resolves with the refusal, invalid-response or timeout',
+      async ({ send }) => {
+        const { socket, client } = connected();
+        const refused = send(client);
+        socket.lastSent().respond({ ok: false, error: 'rate-limited' });
+        await expect(refused).resolves.toEqual({
+          ok: false,
+          error: 'rate-limited',
+        });
+        const invalid = send(client);
+        socket.lastSent().respond({ ok: 'yes' });
+        await expect(invalid).resolves.toEqual({
+          ok: false,
+          error: 'invalid-response',
+        });
+        const timedOut = send(client);
+        socket.lastSent().fail();
+        await expect(timedOut).resolves.toEqual({
+          ok: false,
+          error: 'timeout',
+        });
+      },
+    );
+
+    it.each(requests)(
+      '$name does not send while disconnected',
+      async ({ send }) => {
+        const { socket, client } = setup();
+        await expect(send(client)).resolves.toEqual({
+          ok: false,
+          error: 'disconnected',
+        });
+        expect(socket.sent).toHaveLength(0);
+      },
+    );
+
+    it('sends a description with only type and sdp', () => {
+      const { socket, client } = connected();
+      const withExtra = { ...OFFER, extra: 'x' } as typeof OFFER;
+      void client.sendDescription(withExtra);
+      expect(socket.lastSent().payload).toEqual(OFFER);
+    });
+
+    it('call:end is emitted before close() disconnects', () => {
+      const { socket, client } = connected();
+      const order: string[] = [];
+      const emit = socket.emitWithAck.bind(socket);
+      socket.emitWithAck = (event, payload, timeoutMs) => {
+        order.push(event);
+        return emit(event, payload, timeoutMs);
+      };
+      const disconnect = socket.disconnect.bind(socket);
+      socket.disconnect = () => {
+        order.push('disconnect');
+        disconnect();
+      };
+      void client.endCall(0, 'hang-up');
+      client.close();
+      expect(order).toEqual(['call:end', 'disconnect']);
+    });
+
+    it('validates the call events and reports the invalid ones', () => {
+      const { socket, events } = connected();
+      socket.fire('signal:description', OFFER);
+      socket.fire('signal:description', { type: 'rollback', sdp: '' });
+      socket.fire('signal:candidate', CANDIDATE);
+      socket.fire('signal:candidate', { ...CANDIDATE, extra: 1 });
+      socket.fire('call:ended', { duration: 3, reason: 'hang-up' });
+      socket.fire('call:ended', { duration: 3 });
+      socket.fire('call:ended', { duration: -1 });
+      socket.fire('media:state', { audio: true, video: false });
+      socket.fire('media:state', { audio: true, video: false, name: 'x' });
+
+      expect(events.filter((event) => event.type !== 'connection')).toEqual([
+        { type: 'signal-description', description: OFFER },
+        { type: 'invalid-message', event: 'signal:description' },
+        { type: 'signal-candidate', candidate: CANDIDATE },
+        { type: 'invalid-message', event: 'signal:candidate' },
+        { type: 'call-ended', end: { duration: 3, reason: 'hang-up' } },
+        { type: 'call-ended', end: { duration: 3 } },
+        { type: 'invalid-message', event: 'call:ended' },
+        { type: 'media-state', state: { audio: true, video: false } },
+        { type: 'invalid-message', event: 'media:state' },
+      ]);
+    });
+  });
+
   describe('close', () => {
     it('removes every listener and disconnects', async () => {
       const { socket, client, events } = setup();

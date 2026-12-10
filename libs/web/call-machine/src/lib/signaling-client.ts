@@ -1,19 +1,28 @@
 import {
   AckSchema,
+  CallEndSchema,
   ConsultationJoinSchema,
   EmptyPayloadSchema,
+  IceCandidateSchema,
   JoinAckSchema,
+  MediaStateSchema,
   PatientReturnedSchema,
   PatientWaitingSchema,
   PeerLeftSchema,
+  SessionDescriptionSchema,
   type AckError,
+  type CallEnd,
+  type CallEndReason,
   type ClientEventName,
   type ClientToServerEvents,
   type ConsultationJoin,
+  type IceCandidate,
   type JoinAck,
+  type MediaState,
   type PeerLeft,
   type ServerEventName,
   type ServerToClientEvents,
+  type SessionDescription,
 } from '@teleconsulta/contracts';
 import { io, type Socket } from 'socket.io-client';
 
@@ -49,6 +58,9 @@ export type SignalingError =
 export type DecisionResult =
   { ok: true } | { ok: false; error: SignalingError };
 
+/** Result of any request answered with a plain ack. */
+export type RequestResult = DecisionResult;
+
 /** Successful join, as the server acknowledged it. */
 export type JoinSuccess = Extract<JoinAck, { ok: true }>;
 
@@ -62,6 +74,10 @@ export type SignalingClientEvent =
   | { type: 'admitted' }
   | { type: 'denied' }
   | { type: 'peer-left'; reason: PeerLeft['reason'] }
+  | { type: 'signal-description'; description: SessionDescription }
+  | { type: 'signal-candidate'; candidate: IceCandidate }
+  | { type: 'call-ended'; end: CallEnd }
+  | { type: 'media-state'; state: MediaState }
   | { type: 'invalid-message'; event: ServerEventName };
 
 export type SignalingClientListener = (event: SignalingClientEvent) => void;
@@ -77,6 +93,17 @@ export interface SignalingClient {
   admit(consultationId: string): Promise<DecisionResult>;
   /** Doctor: denies the waiting patient. */
   deny(consultationId: string): Promise<DecisionResult>;
+  /** Relays an offer or an answer to the other participant. */
+  sendDescription(description: SessionDescription): Promise<RequestResult>;
+  /** Relays an ICE candidate to the other participant. */
+  sendCandidate(candidate: IceCandidate): Promise<RequestResult>;
+  /** Tells the other participant whether the microphone and camera are on. */
+  sendMediaState(state: MediaState): Promise<RequestResult>;
+  /**
+   * Ends the consultation on the server (ADR 0009). Best effort: without a
+   * connection it answers `disconnected` and sends nothing.
+   */
+  endCall(duration: number, reason: CallEndReason): Promise<RequestResult>;
   getConnection(): SignalingConnection;
   /** Subscribes to the client's events; returns the unsubscribe function. */
   on(listener: SignalingClientListener): () => void;
@@ -298,17 +325,35 @@ export function createSignalingClient(
   listen('peer:left', PeerLeftSchema, ({ reason }) =>
     publish({ type: 'peer-left', reason }),
   );
+  listen('signal:description', SessionDescriptionSchema, (description) =>
+    publish({ type: 'signal-description', description }),
+  );
+  listen('signal:candidate', IceCandidateSchema, (candidate) =>
+    publish({ type: 'signal-candidate', candidate }),
+  );
+  listen('call:ended', CallEndSchema, (end) =>
+    publish({ type: 'call-ended', end }),
+  );
+  listen('media:state', MediaStateSchema, (state) =>
+    publish({ type: 'media-state', state }),
+  );
 
-  const decide = async (
-    event: 'lobby:admit' | 'lobby:deny',
-    consultationId: string,
-  ): Promise<DecisionResult> => {
+  /**
+   * Sends an event answered with a plain ack. Never rejects.
+   * The payload is built by this module from validated values.
+   */
+  const sendRequest = async <
+    E extends Exclude<ClientEventName, 'consultation:join'>,
+  >(
+    event: E,
+    payload: ClientPayload<E>,
+  ): Promise<RequestResult> => {
     if (closed || !socket.connected) {
       // Socket.IO would buffer the event and send it before the join on the
       // next connection, where the server would refuse it.
       return { ok: false, error: 'disconnected' };
     }
-    const outcome = await requestAck(event, { consultationId }, AckSchema);
+    const outcome = await requestAck(event, payload, AckSchema);
     if (!outcome.ok) {
       return outcome;
     }
@@ -337,8 +382,18 @@ export function createSignalingClient(
       // Otherwise Socket.IO is already (re)connecting: the connect handler
       // sends the join.
     },
-    admit: (consultationId) => decide('lobby:admit', consultationId),
-    deny: (consultationId) => decide('lobby:deny', consultationId),
+    admit: (consultationId) => sendRequest('lobby:admit', { consultationId }),
+    deny: (consultationId) => sendRequest('lobby:deny', { consultationId }),
+    sendDescription: (description) =>
+      sendRequest('signal:description', {
+        type: description.type,
+        sdp: description.sdp,
+      }),
+    sendCandidate: (candidate) => sendRequest('signal:candidate', candidate),
+    sendMediaState: ({ audio, video }) =>
+      sendRequest('media:state', { audio, video }),
+    endCall: (duration, reason) =>
+      sendRequest('call:end', { duration, reason }),
     getConnection: () => connection,
     on(listener) {
       listeners.add(listener);

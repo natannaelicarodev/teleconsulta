@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useRescueFocus } from '@/hooks/useRescueFocus';
+import { callStatusText } from '../call-status';
 import type { LobbySnapshot } from '../useLobby';
 
 /** The doctor's view of the waiting room: who is there, admit or deny. */
@@ -18,9 +19,10 @@ export function DoctorLobbyPanel({
   const pending = context?.pendingDecision ?? null;
   const title = useRef<HTMLHeadingElement>(null);
 
-  let kind: 'connecting' | 'joining' | 'waiting' | 'empty';
-  if (snapshot?.value === 'connecting') {
-    kind = 'connecting';
+  const callStatus = callStatusText(snapshot?.value);
+  let kind: 'call' | 'joining' | 'waiting' | 'empty';
+  if (callStatus !== null) {
+    kind = 'call';
   } else if (!context?.joined) {
     kind = 'joining';
   } else if (patient?.status === 'waiting') {
@@ -43,10 +45,10 @@ export function DoctorLobbyPanel({
   useRescueFocus(title, { trigger: buttonsLeft, onMount: false });
 
   let content;
-  if (kind === 'connecting') {
+  if (kind === 'call') {
     content = (
       <>
-        <p className="text-lg font-medium">Conectando…</p>
+        <p className="text-lg font-medium">{callStatus}</p>
         {patient && (
           <p className="text-muted-foreground">{patient.name} foi admitido.</p>
         )}

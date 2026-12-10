@@ -1,35 +1,31 @@
 import {
-  lobbyMachine,
-  type LobbyEvent,
-  type LobbyInput,
+  callMachine,
+  type CallEvent,
+  type CallInput,
 } from '@teleconsulta/call-machine';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import { createActor, type Actor, type SnapshotFrom } from 'xstate';
 import { useSignalingConfig } from '@/features/consultations/SignalingConfigProvider';
 
-export type LobbySnapshot = SnapshotFrom<typeof lobbyMachine>;
-type LobbyActor = Actor<typeof lobbyMachine>;
+export type LobbySnapshot = SnapshotFrom<typeof callMachine>;
+type LobbyActor = Actor<typeof callMachine>;
 
-/** The machine input without the client, which this hook creates. */
+/** What the hook fills in from the signaling config. */
+type ProvidedByHook = 'client' | 'baseUrl' | 'createPeerSession' | 'fetch';
+
+/** The machine input without what this hook provides. */
 export type LobbyOptions =
-  | Omit<Extract<LobbyInput, { role: 'doctor' }>, 'client'>
-  | Omit<Extract<LobbyInput, { role: 'patient' }>, 'client'>;
-
-function toInput(
-  options: LobbyOptions,
-  client: LobbyInput['client'],
-): LobbyInput {
-  return { ...options, client };
-}
+  | Omit<Extract<CallInput, { role: 'doctor' }>, ProvidedByHook>
+  | Omit<Extract<CallInput, { role: 'patient' }>, ProvidedByHook>;
 
 export interface Lobby {
   /** Null until the machine starts (no options yet). */
   snapshot: LobbySnapshot | null;
-  send(event: LobbyEvent): void;
+  send(event: CallEvent): void;
 }
 
 /**
- * Runs the waiting-room machine (libs/web/call-machine) for this page.
+ * Runs the call machine (libs/web/call-machine) for this page.
  * `options` must keep its identity while it does not change (useMemo);
  * null means "not yet" (server asleep, consultation not checked).
  *
@@ -38,23 +34,29 @@ export interface Lobby {
  * leaving the page leave no socket or listener behind.
  */
 export function useLobby(options: LobbyOptions | null): Lobby {
-  const { baseUrl, createClient } = useSignalingConfig();
+  const { baseUrl, createClient, createPeerSession } = useSignalingConfig();
   const [actor, setActor] = useState<LobbyActor | null>(null);
 
   useEffect(() => {
     if (options === null) {
       return;
     }
-    const next = createActor(lobbyMachine, {
-      input: toInput(options, createClient(baseUrl)),
-    });
+    const input: CallInput = {
+      ...options,
+      client: createClient(baseUrl),
+      baseUrl,
+      // Tests only: the real session lives in the call machine, so the app
+      // never touches RTCPeerConnection.
+      ...(createPeerSession ? { createPeerSession } : {}),
+    };
+    const next = createActor(callMachine, { input });
     next.start();
     setActor(next);
     return () => {
       next.stop();
       setActor((current) => (current === next ? null : current));
     };
-  }, [options, baseUrl, createClient]);
+  }, [options, baseUrl, createClient, createPeerSession]);
 
   const subscribe = useCallback(
     (onChange: () => void) => {
@@ -71,7 +73,7 @@ export function useLobby(options: LobbyOptions | null): Lobby {
     [actor],
   );
   const snapshot = useSyncExternalStore(subscribe, getSnapshot);
-  const send = useCallback((event: LobbyEvent) => actor?.send(event), [actor]);
+  const send = useCallback((event: CallEvent) => actor?.send(event), [actor]);
 
   return { snapshot, send };
 }

@@ -1,11 +1,19 @@
 import type {
   DecisionResult,
+  RequestResult,
   SignalingClient,
   SignalingClientEvent,
   SignalingClientListener,
   SignalingConnection,
 } from '@teleconsulta/call-machine';
-import type { ConsultationJoin } from '@teleconsulta/contracts';
+import { createFakePeerSessions } from '@teleconsulta/call-machine/testing';
+import type {
+  CallEndReason,
+  ConsultationJoin,
+  IceCandidate,
+  MediaState,
+  SessionDescription,
+} from '@teleconsulta/contracts';
 import type { SignalingConfig } from '@/features/consultations/SignalingConfigProvider';
 
 export const TEST_SIGNALING_URL = 'http://signaling.test';
@@ -17,6 +25,13 @@ export class FakeSignalingClient implements SignalingClient {
     type: 'admit' | 'deny';
     consultationId: string;
   }> = [];
+  /** Call requests, answered `ok` at once. */
+  readonly callRequests: Array<
+    | { type: 'description'; description: SessionDescription }
+    | { type: 'candidate'; candidate: IceCandidate }
+    | { type: 'media-state'; state: MediaState }
+    | { type: 'end-call'; duration: number; reason: CallEndReason }
+  > = [];
   closed = false;
   private connection: SignalingConnection = 'idle';
   private readonly listeners = new Set<SignalingClientListener>();
@@ -34,6 +49,26 @@ export class FakeSignalingClient implements SignalingClient {
 
   deny(consultationId: string): Promise<DecisionResult> {
     return this.decide('deny', consultationId);
+  }
+
+  sendDescription(description: SessionDescription): Promise<RequestResult> {
+    this.callRequests.push({ type: 'description', description });
+    return Promise.resolve({ ok: true });
+  }
+
+  sendCandidate(candidate: IceCandidate): Promise<RequestResult> {
+    this.callRequests.push({ type: 'candidate', candidate });
+    return Promise.resolve({ ok: true });
+  }
+
+  sendMediaState(state: MediaState): Promise<RequestResult> {
+    this.callRequests.push({ type: 'media-state', state });
+    return Promise.resolve({ ok: true });
+  }
+
+  endCall(duration: number, reason: CallEndReason): Promise<RequestResult> {
+    this.callRequests.push({ type: 'end-call', duration, reason });
+    return Promise.resolve({ ok: true });
   }
 
   getConnection(): SignalingConnection {
@@ -82,16 +117,22 @@ export class FakeSignalingClient implements SignalingClient {
   }
 }
 
-/** A SignalingConfig whose clients are fakes the test can reach. */
+/**
+ * A SignalingConfig whose clients and peer sessions are fakes the test can
+ * reach (jsdom has no RTCPeerConnection).
+ */
 export function createFakeSignaling(): {
   config: SignalingConfig;
   clients: FakeSignalingClient[];
+  peers: ReturnType<typeof createFakePeerSessions>;
   /** The client created last; throws if none. */
   latest(): FakeSignalingClient;
 } {
   const clients: FakeSignalingClient[] = [];
+  const peers = createFakePeerSessions();
   return {
     clients,
+    peers,
     config: {
       baseUrl: TEST_SIGNALING_URL,
       createClient: (url) => {
@@ -99,6 +140,7 @@ export function createFakeSignaling(): {
         clients.push(client);
         return client;
       },
+      createPeerSession: peers.factory,
     },
     latest() {
       const client = clients[clients.length - 1];

@@ -104,6 +104,7 @@ Regras:
 `preCall → lobby → connecting → connected ⇄ reconnecting → ended`, mais `denied` a partir de `lobby`.
 
 - O médico vai de `preCall` direto para `connecting` ao admitir o paciente.
+- `connecting → ended` quando a conexão falha ou não conecta em 30 s; `reconnecting → ended` depois de 30 s sem voltar.
 - `HANG_UP` é um evento global que leva a `ended`.
 - Toda transição nova precisa de teste em `libs/web/call-machine`.
 

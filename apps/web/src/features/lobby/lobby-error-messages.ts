@@ -1,4 +1,4 @@
-import type { LobbyError } from '@teleconsulta/call-machine';
+import type { CallError } from '@teleconsulta/call-machine';
 import type { ParticipantRole } from '@teleconsulta/contracts';
 
 export const ROOM_FULL_MESSAGE =
@@ -9,7 +9,7 @@ const CONNECTION_PROBLEM =
 
 /** Message for an error the waiting room reports (role="alert"). */
 export function describeLobbyError(
-  error: LobbyError,
+  error: CallError,
   role: ParticipantRole,
 ): string {
   switch (error) {

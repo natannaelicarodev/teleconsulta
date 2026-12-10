@@ -5,6 +5,7 @@ import { loadParticipantToken } from '@/features/consultations/consultation-stor
 import { ROOM_FULL_MESSAGE } from '@/features/lobby/lobby-error-messages';
 import { WAKE_FAILED_MESSAGE } from '@/features/server-wakeup/ServerWakeupNotice';
 import { awakeServer, stubFetch } from '@/test-utils/fake-fetch';
+import { createFakeMedia } from '@/test-utils/fake-media';
 import type { FakeSignalingClient } from '@/test-utils/fake-signaling';
 import { renderApp } from '@/test-utils/render-app';
 
@@ -263,5 +264,69 @@ describe('ConsultationPage (patient)', () => {
     expect(screen.queryByRole('button', { name: 'Tentar de novo' })).toBeNull();
     expect(screen.queryByText(WAKE_FAILED_MESSAGE)).toBeNull();
     expect(screen.getByText('Aguardando o médico admitir você')).toBeTruthy();
+  });
+});
+
+describe('ConsultationPage (patient) during the call', () => {
+  async function admittedWithMedia() {
+    const media = createFakeMedia();
+    stubFetch(awakeServer([CONSULTATION_ID]));
+    const app = renderApp(`/consulta/${CONSULTATION_ID}`, {
+      media: media.value,
+    });
+    await screen.findByRole('textbox', { name: 'Seu nome' });
+    const tracks = await media.grant();
+    const client = app.signaling.latest();
+    await joinAs('Maria Exemplo');
+    emit(client, { type: 'connection', connection: 'connected' });
+    emit(client, joined());
+    emit(client, { type: 'admitted' });
+    await waitFor(() => expect(app.signaling.peers.sessions).toHaveLength(1));
+    return { ...app, client, media, tracks };
+  }
+
+  it('sends the pre-call tracks to the call, without asking for the camera again', async () => {
+    const { signaling, media, tracks } = await admittedWithMedia();
+    const sent = signaling.peers.latest().tracks.at(-1);
+    expect(sent?.video).toBe(tracks.find((track) => track.kind === 'video'));
+    expect(sent?.audio).toBe(tracks.find((track) => track.kind === 'audio'));
+    expect(media.fake.calls).toHaveLength(1);
+  });
+
+  it('shows the provisional call states and turns the camera off when the call ends', async () => {
+    const { client, signaling, tracks } = await admittedWithMedia();
+    expect(screen.getByText('Conectando…')).toBeTruthy();
+
+    act(() => signaling.peers.latest().setState('connected'));
+    expect(screen.getByText('Conectado')).toBeTruthy();
+    act(() => signaling.peers.latest().setState('disconnected'));
+    expect(screen.getByText('Reconectando…')).toBeTruthy();
+
+    emit(client, {
+      type: 'call-ended',
+      end: { duration: 5, reason: 'hang-up' },
+    });
+    expect(screen.getByText('Chamada encerrada')).toBeTruthy();
+    expect(tracks.length).toBeGreaterThan(0);
+    expect(tracks.every((track) => track.readyState === 'ended')).toBe(true);
+    expect(
+      screen.queryByRole('heading', { name: 'Câmera e microfone' }),
+    ).toBeNull();
+    expect(signaling.peers.latest().closeCalls).toBe(1);
+  });
+
+  it('turns the camera off when the doctor denies the entry', async () => {
+    const media = createFakeMedia();
+    stubFetch(awakeServer([CONSULTATION_ID]));
+    const { signaling } = renderApp(`/consulta/${CONSULTATION_ID}`, {
+      media: media.value,
+    });
+    await screen.findByRole('textbox', { name: 'Seu nome' });
+    const tracks = await media.grant();
+    const client = signaling.latest();
+    await joinAs('Maria Exemplo');
+    emit(client, joined());
+    emit(client, { type: 'denied' });
+    expect(tracks.every((track) => track.readyState === 'ended')).toBe(true);
   });
 });

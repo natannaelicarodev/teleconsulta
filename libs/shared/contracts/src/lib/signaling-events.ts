@@ -147,6 +147,22 @@ export const CallEndSchema = z.strictObject({
 export type CallEnd = z.infer<typeof CallEndSchema>;
 
 // ---------------------------------------------------------------------------
+// Media state
+// ---------------------------------------------------------------------------
+
+/**
+ * media:state (client → server → other client): whether this side's
+ * microphone and camera are on. The server keeps the last one of each side
+ * and hands it to who rejoins. Strict: extra fields are refused.
+ */
+export const MediaStateSchema = z.strictObject({
+  audio: z.boolean(),
+  video: z.boolean(),
+});
+
+export type MediaState = z.infer<typeof MediaStateSchema>;
+
+// ---------------------------------------------------------------------------
 // Event maps
 // ---------------------------------------------------------------------------
 
@@ -158,6 +174,7 @@ export const clientEventSchemas = {
   'signal:description': SessionDescriptionSchema,
   'signal:candidate': IceCandidateSchema,
   'call:end': CallEndSchema,
+  'media:state': MediaStateSchema,
 } as const;
 
 /** Schemas of the events the server sends, by event name. */
@@ -170,6 +187,7 @@ export const serverEventSchemas = {
   'signal:candidate': IceCandidateSchema,
   'peer:left': PeerLeftSchema,
   'call:ended': CallEndSchema,
+  'media:state': MediaStateSchema,
 } as const;
 
 export type ClientEventName = keyof typeof clientEventSchemas;
@@ -197,6 +215,7 @@ export interface ClientToServerEvents {
     ack: (response: Ack) => void,
   ) => void;
   'call:end': (payload: CallEnd, ack: (response: Ack) => void) => void;
+  'media:state': (payload: MediaState, ack: (response: Ack) => void) => void;
 }
 
 export interface ServerToClientEvents {
@@ -208,4 +227,5 @@ export interface ServerToClientEvents {
   'signal:candidate': (payload: IceCandidate) => void;
   'peer:left': (payload: PeerLeft) => void;
   'call:ended': (payload: CallEnd) => void;
+  'media:state': (payload: MediaState) => void;
 }

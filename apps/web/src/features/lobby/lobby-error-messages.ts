@@ -25,6 +25,10 @@ export function describeLobbyError(
       return 'O paciente não está mais na sala de espera.';
     case 'invalid-payload':
       return 'Os dados enviados são inválidos. Confira o nome e tente de novo.';
+    case 'rate-limited':
+      // Only media:state is limited today; kept here so every error has a
+      // message.
+      return 'Muitas mensagens em pouco tempo. Tente de novo em alguns segundos.';
     case 'timeout':
     case 'disconnected':
     case 'invalid-response':

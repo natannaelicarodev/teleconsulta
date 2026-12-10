@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type {
   AckError,
+  MediaState,
   ParticipantRole,
   PatientStatus,
 } from '@teleconsulta/contracts';
@@ -48,6 +49,11 @@ interface Consultation {
   patient: PatientSeat | null;
   /** Tokens of refused patients: refused only by token (ADR 0009). */
   deniedTokens: string[];
+  /**
+   * Last media:state of each side, handed to who rejoins. Reset when the
+   * seat goes to another patient; deleted with the consultation.
+   */
+  mediaStates: Record<ParticipantRole, MediaState | null>;
 }
 
 interface Binding {
@@ -120,6 +126,7 @@ export class ConsultationStore {
       doctorConnectionId: null,
       patient: null,
       deniedTokens: [],
+      mediaStates: { doctor: null, patient: null },
     };
     this.consultations.set(consultation.id, consultation);
     return {
@@ -234,6 +241,9 @@ export class ConsultationStore {
       reservedUntil: null,
     };
     consultation.patient = newSeat;
+    // The only place a seat goes to another patient (after a refusal or an
+    // expired reservation): the previous call's media state must not leak.
+    consultation.mediaStates = { doctor: null, patient: null };
     this.bindings.set(connectionId, { consultationId, role: 'patient' });
     this.markConnected(consultation);
     return {
@@ -297,6 +307,65 @@ export class ConsultationStore {
           ? seat.connectionId
           : consultation.doctorConnectionId,
     };
+  }
+
+  /**
+   * media:state: records the sender's microphone and camera, even with the
+   * other side away, so who rejoins gets it. Only once the patient is
+   * admitted (and the reservation, if any, has not expired). `changed` is
+   * false when it equals the last one recorded for that side.
+   */
+  setMediaState(
+    connectionId: string,
+    state: MediaState,
+  ):
+    | { ok: true; changed: boolean; peerConnectionId: string | null }
+    | { ok: false; error: 'not-admitted' } {
+    // Without this, an expired reservation would still look admitted.
+    this.purge();
+    const binding = this.bindings.get(connectionId);
+    const consultation = binding
+      ? this.consultations.get(binding.consultationId)
+      : undefined;
+    const seat = consultation?.patient;
+    if (!binding || !consultation || seat?.status !== 'admitted') {
+      return { ok: false, error: 'not-admitted' };
+    }
+    const previous = consultation.mediaStates[binding.role];
+    const changed =
+      previous === null ||
+      previous.audio !== state.audio ||
+      previous.video !== state.video;
+    consultation.mediaStates[binding.role] = {
+      audio: state.audio,
+      video: state.video,
+    };
+    return {
+      ok: true,
+      changed,
+      peerConnectionId:
+        binding.role === 'doctor'
+          ? seat.connectionId
+          : consultation.doctorConnectionId,
+    };
+  }
+
+  /**
+   * The other side's last media:state, for who just joined. Only with an
+   * admitted patient, connected or within the reservation: a doctor who
+   * comes back while the admitted patient is away still gets it.
+   */
+  peerMediaStateFor(connectionId: string): MediaState | null {
+    const binding = this.bindings.get(connectionId);
+    const consultation = binding
+      ? this.consultations.get(binding.consultationId)
+      : undefined;
+    if (!binding || consultation?.patient?.status !== 'admitted') {
+      return null;
+    }
+    const other = binding.role === 'doctor' ? 'patient' : 'doctor';
+    const state = consultation.mediaStates[other];
+    return state === null ? null : { ...state };
   }
 
   /**

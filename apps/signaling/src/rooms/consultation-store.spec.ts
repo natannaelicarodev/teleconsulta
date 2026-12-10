@@ -467,4 +467,118 @@ describe('ConsultationStore', () => {
       expect(store.end('p1')).toEqual({ ok: false, error: 'not-admitted' });
     });
   });
+
+  describe('media state', () => {
+    const MUTED = { audio: false, video: true };
+    const CAMERA_OFF = { audio: true, video: false };
+
+    function admittedSetup() {
+      const context = setup();
+      const { store, consultationId, doctorKey } = context;
+      store.joinDoctor(consultationId, doctorKey, 'd1');
+      const token = patientToken(
+        store.joinPatient(consultationId, 'Maria', undefined, 'p1'),
+      );
+      store.admit(consultationId, 'd1');
+      return { ...context, token };
+    }
+
+    it('records each side and tells who the peer is', () => {
+      const { store } = admittedSetup();
+
+      expect(store.setMediaState('d1', MUTED)).toEqual({
+        ok: true,
+        changed: true,
+        peerConnectionId: 'p1',
+      });
+      expect(store.setMediaState('d1', MUTED)).toEqual({
+        ok: true,
+        changed: false,
+        peerConnectionId: 'p1',
+      });
+      expect(store.setMediaState('p1', CAMERA_OFF)).toMatchObject({
+        ok: true,
+        peerConnectionId: 'd1',
+      });
+
+      expect(store.peerMediaStateFor('p1')).toEqual(MUTED);
+      expect(store.peerMediaStateFor('d1')).toEqual(CAMERA_OFF);
+    });
+
+    it('records with the other side away, within the reservation', () => {
+      const { store } = admittedSetup();
+      store.disconnect('p1');
+
+      expect(store.setMediaState('d1', MUTED)).toEqual({
+        ok: true,
+        changed: true,
+        peerConnectionId: null,
+      });
+    });
+
+    it('refuses before the admission and without a binding', () => {
+      const { store, consultationId, doctorKey } = setup();
+      store.joinDoctor(consultationId, doctorKey, 'd1');
+      store.joinPatient(consultationId, 'Maria', undefined, 'p1');
+
+      for (const id of ['d1', 'p1', 'unknown']) {
+        expect(store.setMediaState(id, MUTED)).toEqual({
+          ok: false,
+          error: 'not-admitted',
+        });
+        expect(store.peerMediaStateFor(id)).toBeNull();
+      }
+    });
+
+    it('refuses once the reservation has expired, with no purge in between', () => {
+      const { clock, store } = admittedSetup();
+      store.disconnect('p1');
+      clock.advance(PATIENT_SEAT_RESERVATION_MS);
+
+      expect(store.setMediaState('d1', MUTED)).toEqual({
+        ok: false,
+        error: 'not-admitted',
+      });
+    });
+
+    it('does not hand a new patient the previous call state', () => {
+      const { clock, store, consultationId } = admittedSetup();
+      store.setMediaState('d1', MUTED);
+      store.setMediaState('p1', CAMERA_OFF);
+      store.disconnect('p1');
+      clock.advance(PATIENT_SEAT_RESERVATION_MS);
+
+      store.joinPatient(consultationId, 'João', undefined, 'p2');
+      store.admit(consultationId, 'd1');
+
+      expect(store.peerMediaStateFor('p2')).toBeNull();
+      expect(store.peerMediaStateFor('d1')).toBeNull();
+    });
+
+    it('returns copies, so a caller cannot change what is recorded', () => {
+      const { store } = admittedSetup();
+      const sent = { ...MUTED };
+      store.setMediaState('d1', sent);
+      sent.audio = true;
+
+      const handed = store.peerMediaStateFor('p1');
+      if (handed) {
+        handed.video = false;
+      }
+
+      expect(store.peerMediaStateFor('p1')).toEqual(MUTED);
+    });
+
+    it('goes away with the consultation', () => {
+      const { store, consultationId, doctorKey } = admittedSetup();
+      store.setMediaState('d1', MUTED);
+      store.end('p1');
+
+      expect(store.peerMediaStateFor('d1')).toBeNull();
+      expect(store.joinDoctor(consultationId, doctorKey, 'd2')).toEqual({
+        ok: false,
+        error: 'not-found',
+      });
+    });
+  });
 });

@@ -12,6 +12,7 @@ import type { FastifyInstance } from 'fastify';
 import { io as connect, type Socket } from 'socket.io-client';
 import { parseAllowedOrigins } from '../allowed-origins';
 import { buildApp } from '../app';
+import { MEDIA_STATE_LIMIT, MEDIA_STATE_WINDOW_MS } from './lobby-gateway';
 import {
   ConsultationStore,
   PATIENT_SEAT_RESERVATION_MS,
@@ -704,6 +705,282 @@ describe('call:end', () => {
   });
 });
 
+describe('media:state', () => {
+  const ON = { audio: true, video: true };
+  const MUTED = { audio: false, video: true };
+  const CAMERA_OFF = { audio: true, video: false };
+
+  /** Joins and records the order of the join ack and of media:state. */
+  async function joinRecordingOrder(client: Client, payload: ConsultationJoin) {
+    const order: string[] = [];
+    const states: unknown[] = [];
+    client.on('media:state', (state) => {
+      order.push('media:state');
+      states.push(state);
+    });
+    const ack = await new Promise<JoinAck>((resolve) => {
+      client.emit('consultation:join', payload, (response) => {
+        order.push('ack');
+        resolve(response);
+      });
+    });
+    await flush(client);
+    return { order, ack, states };
+  }
+
+  function doctorJoin(id: string, doctorKey: string): ConsultationJoin {
+    return {
+      consultationId: id,
+      role: 'doctor',
+      displayName: 'Dra. Ana',
+      doctorKey,
+    };
+  }
+
+  function patientJoin(id: string, token?: string): ConsultationJoin {
+    return {
+      consultationId: id,
+      role: 'patient',
+      displayName: 'Maria Souza',
+      ...(token === undefined ? {} : { participantToken: token }),
+    };
+  }
+
+  it('relays each side to the other, never back to the sender', async () => {
+    const { doctor, patient } = await admitted();
+    const doctorGot = record(doctor, 'media:state');
+
+    const toPatient = next(patient, 'media:state');
+    expect(await doctor.emitWithAck('media:state', MUTED)).toEqual<Ack>({
+      ok: true,
+    });
+    expect(await toPatient).toEqual(MUTED);
+
+    const toDoctor = next(doctor, 'media:state');
+    await patient.emitWithAck('media:state', CAMERA_OFF);
+    expect(await toDoctor).toEqual(CAMERA_OFF);
+
+    await flush(doctor);
+    expect(doctorGot).toEqual([CAMERA_OFF]);
+  });
+
+  it('refuses extra fields and wrong types, and relays nothing', async () => {
+    const { doctor, patient } = await admitted();
+    const patientGot = record(patient, 'media:state');
+
+    for (const payload of [
+      { ...ON, name: 'Maria Souza' },
+      { audio: 'yes', video: true },
+      { audio: true },
+    ]) {
+      expect(await doctor.emitWithAck('media:state', payload as never)).toEqual(
+        { ok: false, error: 'invalid-payload' },
+      );
+    }
+
+    await flush(doctor);
+    await flush(patient);
+    expect(patientGot).toEqual([]);
+  });
+
+  it('is refused before the admission', async () => {
+    const { doctor, patient } = await doctorAndPatient();
+    for (const client of [doctor, patient]) {
+      expect(await client.emitWithAck('media:state', ON)).toEqual({
+        ok: false,
+        error: 'not-admitted',
+      });
+    }
+  });
+
+  it('does not relay the same state twice in a row', async () => {
+    const { doctor, patient } = await admitted();
+    const patientGot = record(patient, 'media:state');
+
+    for (const state of [ON, ON, MUTED, MUTED, ON]) {
+      expect(await doctor.emitWithAck('media:state', state)).toEqual({
+        ok: true,
+      });
+    }
+
+    await flush(patient);
+    expect(patientGot).toEqual([ON, MUTED, ON]);
+  });
+
+  it('limits each connection to a few messages per second', async () => {
+    const { doctor, patient } = await admitted();
+    const patientGot = record(patient, 'media:state');
+    const states = [ON, MUTED, ON, MUTED, ON, MUTED];
+
+    const acks: Ack[] = [];
+    for (const state of states) {
+      acks.push(await doctor.emitWithAck('media:state', state));
+    }
+    expect(acks.slice(0, MEDIA_STATE_LIMIT)).toEqual(
+      Array(MEDIA_STATE_LIMIT).fill({ ok: true }),
+    );
+    expect(acks[MEDIA_STATE_LIMIT]).toEqual({
+      ok: false,
+      error: 'rate-limited',
+    });
+    // Invalid messages count too.
+    expect(
+      await doctor.emitWithAck('media:state', { audio: 1 } as never),
+    ).toEqual({ ok: false, error: 'rate-limited' });
+    // The other connection has its own budget.
+    expect(await patient.emitWithAck('media:state', CAMERA_OFF)).toEqual({
+      ok: true,
+    });
+
+    clock.time += MEDIA_STATE_WINDOW_MS;
+    expect(await doctor.emitWithAck('media:state', CAMERA_OFF)).toEqual({
+      ok: true,
+    });
+
+    await flush(patient);
+    expect(patientGot).toEqual([
+      ...states.slice(0, MEDIA_STATE_LIMIT),
+      CAMERA_OFF,
+    ]);
+  });
+
+  it('counts invalid messages against the limit', async () => {
+    const { doctor, patient } = await admitted();
+    const patientGot = record(patient, 'media:state');
+
+    for (let i = 0; i < MEDIA_STATE_LIMIT; i += 1) {
+      expect(
+        await doctor.emitWithAck('media:state', { audio: 1 } as never),
+      ).toEqual({ ok: false, error: 'invalid-payload' });
+    }
+    expect(await doctor.emitWithAck('media:state', MUTED)).toEqual({
+      ok: false,
+      error: 'rate-limited',
+    });
+
+    await flush(doctor);
+    await flush(patient);
+    expect(patientGot).toEqual([]);
+  });
+
+  it('keeps the state while the patient is away and hands it over after the join ack', async () => {
+    const { consultation, doctor, patient, token } = await admitted();
+    const left = next(doctor, 'peer:left');
+    patient.disconnect();
+    await left;
+
+    expect(await doctor.emitWithAck('media:state', CAMERA_OFF)).toEqual({
+      ok: true,
+    });
+
+    const back = await connectClient();
+    const { order, ack, states } = await joinRecordingOrder(
+      back,
+      patientJoin(consultation.consultationId, token),
+    );
+    expect(ack).toMatchObject({ ok: true, status: 'admitted' });
+    expect(order).toEqual(['ack', 'media:state']);
+    expect(states).toEqual([CAMERA_OFF]);
+  });
+
+  it('keeps the state while the doctor is away and hands it over after the join ack', async () => {
+    const { consultation, doctor, patient } = await admitted();
+    await patient.emitWithAck('media:state', MUTED);
+    const left = next(patient, 'peer:left');
+    doctor.disconnect();
+    await left;
+    await patient.emitWithAck('media:state', CAMERA_OFF);
+
+    const back = await connectClient();
+    const { order, states } = await joinRecordingOrder(
+      back,
+      doctorJoin(consultation.consultationId, consultation.doctorKey),
+    );
+
+    // Only the latest one.
+    expect(order).toEqual(['ack', 'media:state']);
+    expect(states).toEqual([CAMERA_OFF]);
+  });
+
+  it('hands the patient state to a doctor who returns while the patient is in the reservation', async () => {
+    const { consultation, doctor, patient } = await admitted();
+    await patient.emitWithAck('media:state', MUTED);
+    const left = next(doctor, 'peer:left');
+    patient.disconnect();
+    await left;
+    doctor.disconnect();
+
+    const back = await connectClient();
+    const { order, ack, states } = await joinRecordingOrder(
+      back,
+      doctorJoin(consultation.consultationId, consultation.doctorKey),
+    );
+
+    // The ack does not report an away patient, but the state still comes.
+    expect(ack).toEqual({ ok: true, role: 'doctor', patient: null });
+    expect(order).toEqual(['ack', 'media:state']);
+    expect(states).toEqual([MUTED]);
+  });
+
+  it('hands nothing over without an admitted patient or a recorded state', async () => {
+    const { consultation, doctor } = await doctorAndPatient();
+    doctor.disconnect();
+    const waitingRoom = await connectClient();
+    const first = await joinRecordingOrder(
+      waitingRoom,
+      doctorJoin(consultation.consultationId, consultation.doctorKey),
+    );
+    expect(first.order).toEqual(['ack']);
+
+    const other = await admitted();
+    other.doctor.disconnect();
+    const noState = await connectClient();
+    const second = await joinRecordingOrder(
+      noState,
+      doctorJoin(
+        other.consultation.consultationId,
+        other.consultation.doctorKey,
+      ),
+    );
+    expect(second.order).toEqual(['ack']);
+  });
+
+  it('does not hand the previous call state to a new patient', async () => {
+    const { consultation, doctor, patient } = await admitted();
+    await doctor.emitWithAck('media:state', CAMERA_OFF);
+    await patient.emitWithAck('media:state', MUTED);
+    const left = next(doctor, 'peer:left');
+    patient.disconnect();
+    await left;
+
+    // The reservation expires: the doctor's next state is refused.
+    clock.time += PATIENT_SEAT_RESERVATION_MS;
+    expect(await doctor.emitWithAck('media:state', ON)).toEqual({
+      ok: false,
+      error: 'not-admitted',
+    });
+
+    const fresh = await connectClient();
+    const waiting = next(doctor, 'lobby:patient-waiting');
+    const ack = await join(fresh, patientJoin(consultation.consultationId));
+    await waiting;
+    const admittedEvent = next(fresh, 'lobby:admitted');
+    await doctor.emitWithAck('lobby:admit', {
+      consultationId: consultation.consultationId,
+    });
+    await admittedEvent;
+    fresh.disconnect();
+    await flush(doctor);
+
+    const back = await connectClient();
+    const { order } = await joinRecordingOrder(
+      back,
+      patientJoin(consultation.consultationId, tokenOf(ack)),
+    );
+    expect(order).toEqual(['ack']);
+  });
+});
+
 describe('origin check', () => {
   it('refuses a WebSocket from an origin outside the list', async () => {
     // Control: the same server accepts the listed origin, so the refusal
@@ -732,6 +1009,7 @@ describe('logs', () => {
     const { consultation, doctor, patient, token } = await admitted();
     await doctor.emitWithAck('signal:description', { type: 'offer', sdp: SDP });
     await patient.emitWithAck('signal:candidate', { candidate: CANDIDATE });
+    await doctor.emitWithAck('media:state', { audio: false, video: true });
     const left = next(doctor, 'peer:left');
     patient.disconnect();
     await left;

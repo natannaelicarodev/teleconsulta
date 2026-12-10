@@ -50,3 +50,13 @@ Antes, o `call:end` só era repassado ao outro lado, e a consulta continuava com
 - A reserva de 60 s do paciente não traz a consulta de volta, e fechar os sockets depois do fim não emite `peer:left`.
 - O `call:end` com `reason: 'connection-lost'` também apaga a consulta. Só o lado que ficou na tela o envia, depois de esgotar a reconexão (PR 4 da Etapa 3); um F5 nunca envia `call:end` e cai na reserva de 60 s. **Conflito a rever na Etapa 4:** quem deu F5 e demorou mais que a reconexão do outro lado encontra a consulta apagada. Isso contraria o item "Retomar a chamada após F5 de qualquer lado" do backlog da Etapa 4 (`plano-fase-1.md`), e a regra precisa ser revista lá.
 - Se os dois lados mandam `call:end` ao mesmo tempo, o primeiro a chegar encerra e o outro recebe `not-admitted`; o `call:ended` é emitido uma vez só.
+
+## Alteração (Etapa 3): estado de mídia guardado na consulta
+
+O `media:state` (`{ audio, video }`, ADR 0012) passa a ser guardado na consulta, um por papel, para quem volta saber se o microfone e a câmera do outro lado estão ligados:
+
+- é aceito de quem tem vínculo com uma consulta de paciente admitido, mesmo com o outro lado fora; com a reserva de 60 s vencida, `not-admitted`;
+- é entregue logo depois do ack a quem entra de novo com paciente admitido, inclusive ao médico que volta com o paciente fora, dentro da reserva;
+- volta a vazio quando o lugar passa a outro paciente e é apagado com a consulta;
+- no máximo 5 por segundo por conexão (`rate-limited`), e um estado igual ao último não é repassado;
+- não vai para os logs.

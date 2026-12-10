@@ -99,7 +99,7 @@ export function buildApp(options: BuildAppOptions = {}): FastifyInstance {
       },
     },
   );
-  registerLobbyGateway(io, store, app.log);
+  registerLobbyGateway(io, store, app.log, clock);
 
   // Open WebSockets would keep app.close() waiting: close them first.
   app.addHook('preClose', async () => {

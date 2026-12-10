@@ -11,6 +11,7 @@ describe('AckSchema', () => {
       'forbidden',
       'room-full',
       'not-admitted',
+      'rate-limited',
     ]) {
       expect(AckSchema.safeParse({ ok: false, error }).success).toBe(true);
     }
